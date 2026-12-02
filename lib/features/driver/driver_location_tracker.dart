@@ -11,12 +11,12 @@ import '../../data/models/order.dart';
 import '../../data/providers/firestore_drivers_provider.dart';
 import '../../data/providers/firestore_orders_provider.dart';
 
-/// PARKED (2026-11-17, owner decision): live GPS tracking of Drivers is
-/// switched off — `app.dart` no longer calls
-/// [listenForDriverLocationTracking], so nothing below runs and no Driver
-/// position is written (each write ran a Cloud Function; see QuickyAdmin
-/// `FUNCTIONS_COST_AUDIT_2026-11-17.md`). Kept as is for when tracking comes
-/// back. Pickup and delivery are confirmed with the handover/delivery codes.
+/// Back on 2026-12-02 (owner decision), **while the app is open only**:
+/// [backgroundReporting] is off, so no location foreground service runs and
+/// no background-location permission is needed (both were removed from the
+/// Android manifest on 2026-11-20; Play requires a declaration for them).
+/// It was parked 2026-11-17 for cost: each Driver-record write runs a Cloud
+/// Function (QuickyAdmin `FUNCTIONS_COST_AUDIT_2026-11-17.md`).
 ///
 /// Reports the signed-in Driver's GPS position to their own Firestore doc
 /// (`updateDriverLocation`) — once as soon as a Driver session starts (a
@@ -31,12 +31,23 @@ import '../../data/providers/firestore_orders_provider.dart';
 /// Google Maps for turn-by-turn and the customer is watching the map. With
 /// no delivery in progress it only reports while the app is open, so an
 /// idle Driver isn't left with a permanent notification.
+/// Off (2026-12-02): a Driver's position is reported only while the app is
+/// open. To turn background reporting on, also put FOREGROUND_SERVICE,
+/// FOREGROUND_SERVICE_LOCATION and WAKE_LOCK back in the Android manifest,
+/// restore geolocator's `GeolocatorLocationService`, and complete Play's
+/// location declaration.
+const kDriverBackgroundReporting = false;
+
 /// Writes one position for a Driver or an order (Firestore in the app; fakes in tests).
 typedef LocationWriter = Future<void> Function(String id, {required double latitude, required double longitude});
 
 class DriverLocationTracker {
-  DriverLocationTracker({LocationWriter? writeDriver, LocationWriter? writeOrder, DateTime Function()? now})
-      : _writeDriver = writeDriver ?? updateDriverLocation,
+  DriverLocationTracker({
+    LocationWriter? writeDriver,
+    LocationWriter? writeOrder,
+    DateTime Function()? now,
+    this.backgroundReporting = kDriverBackgroundReporting,
+  })  : _writeDriver = writeDriver ?? updateDriverLocation,
         _writeOrder = writeOrder ?? updateOrderDriverLocation,
         _now = now ?? DateTime.now;
 
@@ -44,6 +55,11 @@ class DriverLocationTracker {
   final LocationWriter _writeOrder;
   final DateTime Function() _now;
   StreamSubscription<Position>? _subscription;
+
+  /// Whether reporting carries on in the background during a delivery.
+  /// The app uses [kDriverBackgroundReporting] (off); tests switch it on to
+  /// cover that code for when it returns.
+  final bool backgroundReporting;
 
   /// Whether a position stream is running (for tests and diagnostics).
   bool get isTracking => _subscription != null;
@@ -106,6 +122,8 @@ class DriverLocationTracker {
   /// stream with the matching settings, since a stream's background mode
   /// is fixed when it starts.
   Future<void> setOnDelivery(bool onDelivery) async {
+    // Foreground only for now — see [backgroundReporting].
+    if (!backgroundReporting) return;
     if (onDelivery == _onDelivery) return;
     _onDelivery = onDelivery;
     final driverId = _driverId;

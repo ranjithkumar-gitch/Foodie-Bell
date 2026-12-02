@@ -145,10 +145,13 @@ void main() {
       expect(plist.indexOf('NSLocationWhenInUseUsageDescription'), greaterThan(0));
     });
 
-    test('background modes: remote notifications kept, location added for deliveries', () {
+    // Background location left the plist on 2026-11-20 (store readiness);
+    // Driver tracking runs only while the app is open
+    // (`kDriverBackgroundReporting`). Add `location` back with it.
+    test('background modes: remote notifications only, no background location', () {
       final modes = RegExp(r'<key>UIBackgroundModes</key>\s*<array>(.*?)</array>', dotAll: true).firstMatch(plist)!.group(1)!;
       expect(modes, contains('<string>remote-notification</string>'));
-      expect(modes, contains('<string>location</string>'));
+      expect(modes, isNot(contains('<string>location</string>')));
     });
 
     test('the Maps key comes from the git-ignored Secrets.xcconfig, never hard-coded', () {
@@ -199,10 +202,19 @@ void main() {
   });
 
   group('3–6, 18: permissions and Location Services', () {
+    test('the app default reports only while open: a delivery never switches on background mode', () async {
+      expect(kDriverBackgroundReporting, isFalse);
+      final t = DriverLocationTracker(writeDriver: _Writes().writeDriver, writeOrder: _Writes().writeOrder);
+      expect(t.backgroundReporting, isFalse);
+      await t.setOnDelivery(true);
+      expect(t.onDelivery, isFalse);
+      await t.stop();
+    });
+
     test('3: the first start asks once (When In Use) and tracks; a resume never re-prompts', () async {
       geo.permission = LocationPermission.denied;
       final w = _Writes();
-      final t = DriverLocationTracker(writeDriver: w.writeDriver, writeOrder: w.writeOrder);
+      final t = DriverLocationTracker(writeDriver: w.writeDriver, writeOrder: w.writeOrder, backgroundReporting: true);
       await t.start('d1');
       expect([geo.permissionRequests, t.isTracking], [1, true]);
       await t.stop();
@@ -217,7 +229,7 @@ void main() {
     test('4: background reporting only during a delivery (iOS settings), with the location indicator', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       try {
-        final t = DriverLocationTracker(writeDriver: _Writes().writeDriver, writeOrder: _Writes().writeOrder);
+        final t = DriverLocationTracker(writeDriver: _Writes().writeDriver, writeOrder: _Writes().writeOrder, backgroundReporting: true);
         await t.start('d1');
         var s = geo.settings.last as AppleSettings;
         expect([s.allowBackgroundLocationUpdates, s.showBackgroundLocationIndicator, s.pauseLocationUpdatesAutomatically], [false, false, false]);
@@ -235,7 +247,7 @@ void main() {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       try {
         geo.accuracy = LocationAccuracyStatus.reduced;
-        final t = DriverLocationTracker(writeDriver: _Writes().writeDriver, writeOrder: _Writes().writeOrder);
+        final t = DriverLocationTracker(writeDriver: _Writes().writeDriver, writeOrder: _Writes().writeOrder, backgroundReporting: true);
         await t.start('d1');
         expect(geo.fullAccuracyRequests, 0, reason: 'not while idle');
         await t.setOnDelivery(true);
@@ -252,7 +264,7 @@ void main() {
           ..permission = p
           ..afterRequest = p
           ..permissionRequests = 0;
-        final t = DriverLocationTracker(writeDriver: _Writes().writeDriver, writeOrder: _Writes().writeOrder);
+        final t = DriverLocationTracker(writeDriver: _Writes().writeDriver, writeOrder: _Writes().writeOrder, backgroundReporting: true);
         await t.start('d1');
         await t.setOnDelivery(true);
         expect([t.isTracking, geo.openStreams], [false, 0], reason: '$p');
@@ -263,7 +275,7 @@ void main() {
 
     test('18: Location Services off — nothing starts; once switched on, a resume starts it', () async {
       geo.serviceEnabled = false;
-      final t = DriverLocationTracker(writeDriver: _Writes().writeDriver, writeOrder: _Writes().writeOrder);
+      final t = DriverLocationTracker(writeDriver: _Writes().writeDriver, writeOrder: _Writes().writeOrder, backgroundReporting: true);
       await t.start('d1');
       expect(t.isTracking, isFalse);
       geo.serviceEnabled = true;
@@ -283,7 +295,7 @@ void main() {
     testWidgets('7–12: a delivery starts background tracking; completion, cancellation and reassignment end it', (tester) async {
       final w = _Writes();
       var clock = DateTime(2026, 11, 2, 12);
-      final tracker = DriverLocationTracker(writeDriver: w.writeDriver, writeOrder: w.writeOrder, now: () => clock);
+      final tracker = DriverLocationTracker(writeDriver: w.writeDriver, writeOrder: w.writeOrder, now: () => clock, backgroundReporting: true);
       final orders = StreamController<List<Order>>.broadcast();
       addTearDown(orders.close);
       // As in the app: the session goes from nobody to the Driver.
@@ -326,7 +338,7 @@ void main() {
     });
 
     testWidgets('13, 16: signing out stops tracking and closes the stream', (tester) async {
-      final tracker = DriverLocationTracker(writeDriver: _Writes().writeDriver, writeOrder: _Writes().writeOrder);
+      final tracker = DriverLocationTracker(writeDriver: _Writes().writeDriver, writeOrder: _Writes().writeOrder, backgroundReporting: true);
       final orders = StreamController<List<Order>>.broadcast();
       addTearDown(orders.close);
       final wired = await _wire(tester, tracker: tracker, orders: orders.stream, driverId: null);
@@ -341,14 +353,14 @@ void main() {
     });
 
     testWidgets('14: Customers, shops and Managers never start tracking', (tester) async {
-      final tracker = DriverLocationTracker(writeDriver: _Writes().writeDriver, writeOrder: _Writes().writeOrder);
+      final tracker = DriverLocationTracker(writeDriver: _Writes().writeDriver, writeOrder: _Writes().writeOrder, backgroundReporting: true);
       await _wire(tester, tracker: tracker, orders: Stream.value([_order('o1', OrderStatus.pickedUp)]), driverId: null);
       await _settle(tester);
       expect([tracker.isTracking, geo.streams.length, geo.permissionRequests], [false, 0, 0]);
     });
 
     test('15: repeated starts, resumes and delivery flips keep one stream', () async {
-      final t = DriverLocationTracker(writeDriver: _Writes().writeDriver, writeOrder: _Writes().writeOrder);
+      final t = DriverLocationTracker(writeDriver: _Writes().writeDriver, writeOrder: _Writes().writeOrder, backgroundReporting: true);
       await t.start('d1');
       await Future.wait([t.retryIfIdle(), t.retryIfIdle(), t.setOnDelivery(true)]);
       await t.setOnDelivery(false);
@@ -362,7 +374,7 @@ void main() {
     test('17: a write failure (network) never stops tracking', () async {
       final w = _Writes()..fail = Exception('unavailable');
       var clock = DateTime(2026, 11, 2, 12);
-      final t = DriverLocationTracker(writeDriver: w.writeDriver, writeOrder: w.writeOrder, now: () => clock)..activeOrderIds = {'o1'};
+      final t = DriverLocationTracker(writeDriver: w.writeDriver, writeOrder: w.writeOrder, now: () => clock, backgroundReporting: true)..activeOrderIds = {'o1'};
       await t.start('d1');
       geo.latest.add(_pos(17.0));
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -377,7 +389,7 @@ void main() {
     });
 
     testWidgets('19: if the server listener fails, no stale delivery keeps background tracking', (tester) async {
-      final tracker = DriverLocationTracker(writeDriver: _Writes().writeDriver, writeOrder: _Writes().writeOrder);
+      final tracker = DriverLocationTracker(writeDriver: _Writes().writeDriver, writeOrder: _Writes().writeOrder, backgroundReporting: true);
       final orders = StreamController<List<Order>>.broadcast();
       addTearDown(orders.close);
       final wired = await _wire(tester, tracker: tracker, orders: orders.stream, driverId: null);

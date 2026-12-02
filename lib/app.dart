@@ -20,6 +20,7 @@ import 'features/user/home/selected_territory_provider.dart';
 import 'features/user/user_locale.dart';
 import 'l10n/generated/app_localizations.dart';
 import 'shared/widgets/busy_overlay.dart';
+import 'features/driver/driver_location_tracker.dart';
 
 class QuickyApp extends ConsumerWidget {
   const QuickyApp({super.key});
@@ -34,8 +35,9 @@ class QuickyApp extends ConsumerWidget {
     listenForTopicSync(ref);
     listenForDeviceTokenSync(ref);
     listenForDriverTerritoryTopicSync(ref);
-    // Driver GPS tracking is parked (2026-11-17): nothing reports a
-    // Driver's position. `driver_location_tracker.dart` is kept for later.
+    // Driver GPS tracking (back on 2026-12-02): reports the Driver's
+    // position while the app is open, never in the background.
+    listenForDriverLocationTracking(ref);
     listenForChatNotifications(ref);
     listenForNewDriverOffers(ref);
     listenForNewVendorOrders(ref);
