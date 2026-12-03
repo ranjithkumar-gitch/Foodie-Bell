@@ -211,10 +211,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get checkoutPaymentMethod => 'Payment method';
 
   @override
-  String get paymentCod => 'Cash on Delivery';
+  String get checkoutUpiHow =>
+      'Pay the shop directly from your UPI app after placing the order. The shop confirms when the money arrives.';
 
   @override
-  String get paymentCodSubtitle => 'Pay when your order arrives';
+  String get checkoutShopNoUpi =>
+      'This shop doesn’t accept UPI yet, so it can’t take orders right now.';
 
   @override
   String get paymentUpi => 'UPI';
@@ -346,21 +348,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchVendorsHeading => 'Vendors';
 
   @override
-  String get searchFallbackBiryani => 'Biryani';
-
-  @override
-  String get searchFallbackBurgers => 'Burgers';
-
-  @override
-  String get searchFallbackVitaminC => 'Vitamin C';
-
-  @override
-  String get searchFallbackFreshVegetables => 'Fresh Vegetables';
-
-  @override
-  String get searchFallbackMilkshake => 'Milkshake';
-
-  @override
   String get errorPhoneDialer => 'Could not open the phone dialer.';
 
   @override
@@ -460,6 +447,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get storefrontCategoryUnavailable =>
       'This shop\'s category isn\'t available in your area right now, so it can\'t take orders here.';
+
+  @override
+  String get storefrontPhotoOnly =>
+      'This shop takes photo orders. Send a photo of what you want and the shop will send you a price.';
 
   @override
   String get storefrontNoProductsYet => 'No products yet';
@@ -870,7 +861,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpFaq4A =>
-      'UPI, credit/debit cards, in-app Wallet and Cash on Delivery are all supported at checkout.';
+      'UPI. You pay the shop directly from any UPI app after placing your order, and the shop confirms when the money arrives.';
 
   @override
   String get helpFaq5Q => 'How do I raise a complaint about an order?';
@@ -904,37 +895,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get helpNoManagerForTerritory =>
       'No manager is available for your territory yet. Please try again later.';
-
-  @override
-  String get referralScreenTitle => 'Refer & Earn';
-
-  @override
-  String get referralGiveGetTitle => 'Give ₹100, Get ₹100';
-
-  @override
-  String get referralGiveGetSubtitle =>
-      'Share your code with friends. When they place their first order, you both get ₹100 in your Wallet.';
-
-  @override
-  String get referralYourCodeLabel => 'Your referral code';
-
-  @override
-  String get referralCodeCopiedSnack => 'Referral code copied';
-
-  @override
-  String get referralCopyCodeButton => 'Copy code';
-
-  @override
-  String get referralSharedDemoSnack => 'Shared! (demo — no real share sheet)';
-
-  @override
-  String get referralInviteFriendsButton => 'Invite friends';
-
-  @override
-  String get referralFriendsInvitedLabel => 'Friends invited';
-
-  @override
-  String get referralTotalEarnedLabel => 'Total earned';
 
   @override
   String get walletScreenTitle => 'Wallet & Refunds';
@@ -1217,6 +1177,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get vendorNoManagerBody =>
       'No Manager is assigned to your shop yet. QuickMandi will assign one; until then new orders are paused.';
+
+  @override
+  String get vendorManagerPausedBody =>
+      'Your Manager has turned off orders for now. You will get orders again when they turn them back on. Orders you already have can be finished.';
 
   @override
   String get vendorManagerInactiveBody =>

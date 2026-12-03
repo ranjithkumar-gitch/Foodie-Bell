@@ -227,7 +227,7 @@ final _privacyDriver = <LegalBlock>[
     '**Account:** your name, mobile number, photo and email address.',
     '**Documents for review:** driving licence, Aadhaar or other ID proof, vehicle type and registration number, and bank account or UPI details for payouts.',
     '**Activity:** when you go on or off duty, the deliveries you accept and complete, pickup and delivery confirmations, cash collected on delivery, daily fees, earnings and payouts.',
-    '**Location:** if you allow it, your phone\'s location is used on your phone to show where you are on the delivery map. We do not currently record or share your live location with customers or anyone else. If we turn live tracking on, we will update this notice and ask your permission first.',
+    '**Location:** if you allow it, your phone\'s location is used on your phone to show where you are on the delivery map. With your agreement, we also share your live location with the customer during a delivery, so they can follow their order. It is shared only during a delivery and while the app is open, never in the background, and your Manager and our support team can see it for that order. You can switch it off at any time on your Home screen.',
     '**Device:** a push notification token and basic app and device details.',
   ]),
   const LegalHeading('How we use it'),
@@ -326,12 +326,11 @@ const _termsCustomer = <LegalBlock>[
   LegalHeading('Paying'),
   LegalBullets([
     'Use only the payment methods shown at checkout.',
-    '**Cash on delivery:** pay the amount shown in the app when your order arrives.',
-    '**UPI to the shop:** where offered, you pay the shop directly. Check that the payee shown matches the shop before you pay. $_app never asks for your UPI PIN.',
+    '**UPI to the shop:** you pay the shop directly. Check that the payee shown matches the shop before you pay. $_app never asks for your UPI PIN.',
   ]),
   LegalHeading('Cancellations, refunds and problems'),
   LegalPara(
-    'You can cancel a cash-on-delivery order from the app until the shop accepts it. For missing, damaged, wrong or undelivered items, '
+    'You can cancel an order from the app until the shop accepts it. For missing, damaged, wrong or undelivered items, '
     'contact support from the order with its order number. If a UPI order is cancelled or refunded, the refund is sent back to you by UPI '
     'and you can follow its progress in the order.',
   ),

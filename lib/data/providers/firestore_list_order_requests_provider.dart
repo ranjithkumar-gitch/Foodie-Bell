@@ -71,7 +71,7 @@ ListOrderQuote? _quoteFromData(Object? raw) {
     deliveryFeePaise: paise('deliveryFee'),
     platformFeePaise: paise('platformFee'),
     totalPaise: paise('customerTotal'),
-    vendorUpiId: raw['vendorUpiId'] as String?,
+    vendorUpiId: raw['payToUpiId'] as String?,
   );
 }
 

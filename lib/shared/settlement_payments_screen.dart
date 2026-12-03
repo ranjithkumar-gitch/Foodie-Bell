@@ -60,7 +60,7 @@ class SettlementPaymentsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          PartyTodayMoneyCard(title: 'Who owes whom', lines: lines, me: me),
+          PartyTodayMoneyCard(lines: lines, me: me),
           const SizedBox(height: 8),
           Text(
             'Your Manager marks each payment settled. If something is wrong, report it within 24 hours — after that it is final.',

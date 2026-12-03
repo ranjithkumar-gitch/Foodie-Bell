@@ -97,6 +97,22 @@ final managerStatusProvider = StreamProvider.autoDispose.family<String?, String>
   });
 });
 
+/// Whether a shop's Manager turned orders off (2026-12-03), from their card.
+final managerOrdersPausedProvider = StreamProvider.autoDispose.family<bool, String>((ref, managerId) {
+  return FirebaseFirestore.instance.doc('$managerDirectoryCollectionPath/$managerId').snapshots().map((d) => d.data()?['ordersPaused'] == true);
+});
+
+/// The signed-in Manager's own orders switch (`managers/{id}.ordersPaused`).
+final myOrdersPausedProvider = StreamProvider.autoDispose.family<bool, String>((ref, managerId) {
+  return managersCollection.doc(managerId).snapshots().map((d) => d.data()?['ordersPaused'] == true);
+});
+
+/// Turns orders on or off for every shop of this Manager. The server refuses
+/// new orders for those shops and shows them as closed to customers; other
+/// Managers' shops in the territory are untouched.
+Future<void> setManagerOrdersPaused(String managerId, bool paused) =>
+    managersCollection.doc(managerId).update({'ordersPaused': paused});
+
 /// Soft-deletes a Manager (Admin-only, `manager_directory_screen.dart`/
 /// `manager_detail_screen.dart`) — the caller is responsible for freeing any
 /// Territory this Manager held (see those screens' `_delete`), since that's

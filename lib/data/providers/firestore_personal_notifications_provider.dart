@@ -28,6 +28,7 @@ PersonalNotification? _fromDoc(
     body: data['body'] as String? ?? '',
     orderId: data['orderId'] as String?,
     type: data['type'] as String?,
+    requestId: data['requestId'] as String?,
     createdAt: (data['createdAt'] as Timestamp?)?.toDate(),
   );
 }

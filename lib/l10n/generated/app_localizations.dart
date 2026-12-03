@@ -464,17 +464,17 @@ abstract class AppLocalizations {
   /// **'Payment method'**
   String get checkoutPaymentMethod;
 
-  /// No description provided for @paymentCod.
+  /// No description provided for @checkoutUpiHow.
   ///
   /// In en, this message translates to:
-  /// **'Cash on Delivery'**
-  String get paymentCod;
+  /// **'Pay the shop directly from your UPI app after placing the order. The shop confirms when the money arrives.'**
+  String get checkoutUpiHow;
 
-  /// No description provided for @paymentCodSubtitle.
+  /// No description provided for @checkoutShopNoUpi.
   ///
   /// In en, this message translates to:
-  /// **'Pay when your order arrives'**
-  String get paymentCodSubtitle;
+  /// **'This shop doesn’t accept UPI yet, so it can’t take orders right now.'**
+  String get checkoutShopNoUpi;
 
   /// No description provided for @paymentUpi.
   ///
@@ -698,36 +698,6 @@ abstract class AppLocalizations {
   /// **'Vendors'**
   String get searchVendorsHeading;
 
-  /// No description provided for @searchFallbackBiryani.
-  ///
-  /// In en, this message translates to:
-  /// **'Biryani'**
-  String get searchFallbackBiryani;
-
-  /// No description provided for @searchFallbackBurgers.
-  ///
-  /// In en, this message translates to:
-  /// **'Burgers'**
-  String get searchFallbackBurgers;
-
-  /// No description provided for @searchFallbackVitaminC.
-  ///
-  /// In en, this message translates to:
-  /// **'Vitamin C'**
-  String get searchFallbackVitaminC;
-
-  /// No description provided for @searchFallbackFreshVegetables.
-  ///
-  /// In en, this message translates to:
-  /// **'Fresh Vegetables'**
-  String get searchFallbackFreshVegetables;
-
-  /// No description provided for @searchFallbackMilkshake.
-  ///
-  /// In en, this message translates to:
-  /// **'Milkshake'**
-  String get searchFallbackMilkshake;
-
   /// No description provided for @errorPhoneDialer.
   ///
   /// In en, this message translates to:
@@ -889,6 +859,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This shop\'s category isn\'t available in your area right now, so it can\'t take orders here.'**
   String get storefrontCategoryUnavailable;
+
+  /// No description provided for @storefrontPhotoOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This shop takes photo orders. Send a photo of what you want and the shop will send you a price.'**
+  String get storefrontPhotoOnly;
 
   /// No description provided for @storefrontNoProductsYet.
   ///
@@ -1619,7 +1595,7 @@ abstract class AppLocalizations {
   /// No description provided for @helpFaq4A.
   ///
   /// In en, this message translates to:
-  /// **'UPI, credit/debit cards, in-app Wallet and Cash on Delivery are all supported at checkout.'**
+  /// **'UPI. You pay the shop directly from any UPI app after placing your order, and the shop confirms when the money arrives.'**
   String get helpFaq4A;
 
   /// No description provided for @helpFaq5Q.
@@ -1681,66 +1657,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No manager is available for your territory yet. Please try again later.'**
   String get helpNoManagerForTerritory;
-
-  /// No description provided for @referralScreenTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Refer & Earn'**
-  String get referralScreenTitle;
-
-  /// No description provided for @referralGiveGetTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Give ₹100, Get ₹100'**
-  String get referralGiveGetTitle;
-
-  /// No description provided for @referralGiveGetSubtitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Share your code with friends. When they place their first order, you both get ₹100 in your Wallet.'**
-  String get referralGiveGetSubtitle;
-
-  /// No description provided for @referralYourCodeLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Your referral code'**
-  String get referralYourCodeLabel;
-
-  /// No description provided for @referralCodeCopiedSnack.
-  ///
-  /// In en, this message translates to:
-  /// **'Referral code copied'**
-  String get referralCodeCopiedSnack;
-
-  /// No description provided for @referralCopyCodeButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Copy code'**
-  String get referralCopyCodeButton;
-
-  /// No description provided for @referralSharedDemoSnack.
-  ///
-  /// In en, this message translates to:
-  /// **'Shared! (demo — no real share sheet)'**
-  String get referralSharedDemoSnack;
-
-  /// No description provided for @referralInviteFriendsButton.
-  ///
-  /// In en, this message translates to:
-  /// **'Invite friends'**
-  String get referralInviteFriendsButton;
-
-  /// No description provided for @referralFriendsInvitedLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Friends invited'**
-  String get referralFriendsInvitedLabel;
-
-  /// No description provided for @referralTotalEarnedLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Total earned'**
-  String get referralTotalEarnedLabel;
 
   /// No description provided for @walletScreenTitle.
   ///
@@ -2191,6 +2107,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No Manager is assigned to your shop yet. QuickMandi will assign one; until then new orders are paused.'**
   String get vendorNoManagerBody;
+
+  /// No description provided for @vendorManagerPausedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Manager has turned off orders for now. You will get orders again when they turn them back on. Orders you already have can be finished.'**
+  String get vendorManagerPausedBody;
 
   /// No description provided for @vendorManagerInactiveBody.
   ///

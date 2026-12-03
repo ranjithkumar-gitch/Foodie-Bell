@@ -6,11 +6,13 @@ import 'package:go_router/go_router.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../core/session/session_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/product.dart';
 import '../../../data/models/tax_category.dart';
 import '../../../data/models/vendor.dart';
 import '../../../data/providers/firestore_categories_provider.dart';
+import '../../../data/providers/firestore_global_products_provider.dart';
 import '../../../data/providers/firestore_products_provider.dart';
 import '../../../data/providers/vendor_product_storage_provider.dart';
 import '../../../shared/widgets/app_network_image.dart';
@@ -91,9 +93,6 @@ class _VendorAddEditProductScreenState
   @override
   void initState() {
     super.initState();
-    // A live suggestion needs to react as the sub-category text changes,
-    // not just when a ChoiceChip tap already triggers a rebuild.
-    _subCategoryController.addListener(() => setState(() {}));
   }
 
   @override
@@ -266,19 +265,22 @@ class _VendorAddEditProductScreenState
       );
     }
 
-    final adminSubCategories =
-        ref
-            .watch(firestoreCategoriesProvider)
-            .valueOrNull
-            ?.where((c) => c.id == category.name)
-            .firstOrNull
-            ?.subcategories ??
-        const [];
-    final vendorSubCategories = products.map((p) => p.subCategory).toSet();
-    final subCategorySuggestions = <String>{
-      ...adminSubCategories,
-      ...vendorSubCategories,
-    }.toList()..sort();
+    // Sub-categories come only from the admin: the category's own list plus
+    // the ones on its Global Catalogue products. A product keeps the one it
+    // already has; a category with none yet files products under its name.
+    final accountCategory = ref.watch(sessionControllerProvider.select((s) => s.account?.category));
+    final adminCategory = ref
+        .watch(firestoreCategoriesProvider)
+        .valueOrNull
+        ?.where((c) => c.id == accountCategory || c.name == accountCategory || c.id == category.name)
+        .firstOrNull;
+    final subCategoryOptions = <String>{
+      ...?adminCategory?.subcategories,
+      for (final g in ref.watch(globalProductsByCategoryProvider(category))) g.subCategory,
+      if (_isEditing) _subCategoryController.text.trim(),
+    }.where((s) => s.isNotEmpty).toList()..sort();
+    if (subCategoryOptions.isEmpty) subCategoryOptions.add(adminCategory?.name ?? category.label);
+    if (!_isEditing && subCategoryOptions.length == 1) _subCategoryController.text = subCategoryOptions.first;
 
     return Scaffold(
       appBar: AppBar(
@@ -417,29 +419,14 @@ class _VendorAddEditProductScreenState
             style: TextStyle(color: context.colors.textSecondary, fontSize: 12.5),
           ),
           const SizedBox(height: 16),
-          AppTextField(
-            label: 'Sub-category',
-            controller: _subCategoryController,
-            hint: category == VendorCategory.food
-                ? 'e.g. Pizza, Desserts'
-                : 'Type a sub-category',
+          DropdownButtonFormField<String>(
+            key: ValueKey('subCategory-${subCategoryOptions.join('|')}'),
+            initialValue: subCategoryOptions.contains(_subCategoryController.text.trim()) ? _subCategoryController.text.trim() : null,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Sub-category', hintText: 'Choose a sub-category'),
+            items: [for (final sub in subCategoryOptions) DropdownMenuItem(value: sub, child: Text(sub))],
+            onChanged: (sub) => _subCategoryController.text = sub ?? '',
           ),
-          if (subCategorySuggestions.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final sub in subCategorySuggestions)
-                  ChoiceChip(
-                    label: Text(sub),
-                    selected: _subCategoryController.text.trim() == sub,
-                    onSelected: (_) =>
-                        setState(() => _subCategoryController.text = sub),
-                  ),
-              ],
-            ),
-          ],
           const SizedBox(height: 16),
           if (isFood) ...[
             Text(

@@ -3,9 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../shared/widgets/bottom_nav_shell.dart';
 import 'catalogue/vendor_add_edit_product_screen.dart';
-import 'catalogue/vendor_bulk_upload_screen.dart';
 import 'catalogue/vendor_catalogue_screen.dart';
-import 'catalogue/vendor_category_manager_screen.dart';
 import 'catalogue/vendor_global_catalogue_screen.dart';
 import 'dashboard/vendor_dashboard_screen.dart';
 import 'earnings/vendor_earnings_screen.dart';
@@ -100,7 +98,7 @@ List<RouteBase> get vendorRoutes => [
           GoRoute(
             path: '/vendor/orders',
             name: 'vendorOrders',
-            builder: (context, state) => const VendorOrderQueueScreen(),
+            builder: (context, state) => VendorOrderQueueScreen(showPhotoOrders: state.uri.queryParameters['tab'] == 'photo'),
           ),
         ],
       ),
@@ -149,16 +147,6 @@ List<RouteBase> get vendorRoutes => [
     name: 'vendorEditProduct',
     builder: (context, state) =>
         VendorAddEditProductScreen(productId: state.pathParameters['id']!),
-  ),
-  GoRoute(
-    path: '/vendor/catalogue/bulk-upload',
-    name: 'vendorBulkUpload',
-    builder: (context, state) => const VendorBulkUploadScreen(),
-  ),
-  GoRoute(
-    path: '/vendor/catalogue/categories',
-    name: 'vendorCategoryManager',
-    builder: (context, state) => const VendorCategoryManagerScreen(),
   ),
   GoRoute(
     path: '/vendor/catalogue/global',

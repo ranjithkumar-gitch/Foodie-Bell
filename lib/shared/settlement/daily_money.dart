@@ -65,6 +65,7 @@ class ManagerMoneyLine {
     required this.kind,
     required this.outstandingPaise,
     required this.openingPaise,
+    this.assessedPaise = 0,
     required this.orders,
     this.transfers = const [],
     this.settledTogether = false,
@@ -84,6 +85,9 @@ class ManagerMoneyLine {
 
   /// The part carried over from earlier days.
   final int openingPaise;
+
+  /// The part raised on this day.
+  final int assessedPaise;
 
   /// The day's orders behind this line.
   final int orders;
@@ -175,6 +179,7 @@ List<ManagerMoneyLine> managerMoneyLines(SettlementStatement s, PartyKey manager
         kind: kind,
         outstandingPaise: o.outstandingPaise,
         openingPaise: o.openingPaise,
+        assessedPaise: o.assessedPaise,
         orders: _ordersFor(s, party, kind),
         transfers: transfersBetween(transfers, day: s.day, from: o.from, to: o.to),
         settledTogether: o.outstandingPaise > 0 && (balances[party] ?? 0) == 0,
@@ -205,6 +210,74 @@ Set<String> statementPaymentIds(SettlementStatement s) => {
   for (final p in s.paymentsMade)
     if (p['transferId'] is String) p['transferId'] as String,
 };
+
+/// Everything between the Manager and one person as a single net amount
+/// (2026-12-03): what they owe the Manager less what the Manager owes them,
+/// so one payment settles both directions. The server settles order money
+/// on net balances (`statement.js`), so nothing is lost by paying the
+/// difference.
+class ManagerPartyNet {
+  const ManagerPartyNet({required this.party, required this.lines, required this.transfers});
+
+  final PartyKey party;
+  final List<ManagerMoneyLine> lines;
+
+  /// This day's general payments between the two, either way round.
+  final List<SettlementTransfer> transfers;
+
+  int _sign(SettlementTransfer t) => t.from == party ? 1 : -1;
+
+  /// Still to settle, confirmed payments taken off. Positive: [party] pays
+  /// the Manager. Negative: the Manager pays [party].
+  int leftPaise(Set<String> inStatement) =>
+      lines.fold<int>(0, (a, l) => a + (l.collect ? l.outstandingPaise : -l.outstandingPaise)) -
+      transfers.where((t) => t.status == 'confirmed' && !inStatement.contains(t.id)).fold<int>(0, (a, t) => a + _sign(t) * t.amountPaise);
+
+  Iterable<SettlementTransfer> get pending => transfers.where((t) => t.status == 'pendingAck');
+  Iterable<SettlementTransfer> get disputed => transfers.where((t) => t.status == 'disputed');
+
+  /// [leftPaise] less what's recorded and waiting for a confirmation
+  /// (payments from before 2026-11-20).
+  int toRecordPaise(Set<String> inStatement) => leftPaise(inStatement) - pending.fold<int>(0, (a, t) => a + _sign(t) * t.amountPaise);
+
+  MoneyLineState state(Set<String> inStatement) {
+    if (leftPaise(inStatement) == 0) return MoneyLineState.done;
+    if (toRecordPaise(inStatement) == 0) return MoneyLineState.waiting;
+    return MoneyLineState.open;
+  }
+
+  /// Carried over from earlier days, signed like [leftPaise].
+  int get openingPaise => lines.fold(0, (a, l) => a + (l.collect ? l.openingPaise : -l.openingPaise));
+}
+
+/// [managerMoneyLines] as one net row per person: who pays the Manager
+/// first, then who the Manager pays, then settled ones.
+List<ManagerPartyNet> managerPartyNets(SettlementStatement s, PartyKey managerKey, {List<SettlementTransfer> transfers = const []}) {
+  final byParty = <PartyKey, List<ManagerMoneyLine>>{};
+  for (final l in managerMoneyLines(s, managerKey, transfers: transfers)) {
+    byParty.putIfAbsent(l.party, () => []).add(l);
+  }
+  final known = statementPaymentIds(s);
+  final nets = [
+    for (final e in byParty.entries)
+      ManagerPartyNet(
+        party: e.key,
+        lines: e.value,
+        transfers: [
+          ...transfersBetween(transfers, day: s.day, from: e.key, to: managerKey),
+          ...transfersBetween(transfers, day: s.day, from: managerKey, to: e.key),
+        ],
+      ),
+  ];
+  int rank(ManagerPartyNet n) {
+    final left = n.leftPaise(known);
+    return left > 0 ? 0 : (left < 0 ? 1 : 2);
+  }
+
+  final order = {for (var i = 0; i < nets.length; i++) nets[i]: i};
+  nets.sort((a, b) => rank(a) != rank(b) ? rank(a).compareTo(rank(b)) : order[a]!.compareTo(order[b]!));
+  return nets;
+}
 
 // ---- Driver and Vendor --------------------------------------------------
 
@@ -378,4 +451,32 @@ List<PartyMoneyLine> vendorMoneyLines(
         transfers: out,
       ),
   ];
+}
+
+/// A Driver's or Vendor's lines as one net amount with their Manager
+/// (2026-12-03), the same netting as [ManagerPartyNet].
+class PartyNet {
+  const PartyNet(this.lines);
+  final List<PartyMoneyLine> lines;
+
+  int _signed(int Function(PartyMoneyLine l) f) => lines.fold(0, (a, l) => a + (l.iPay ? f(l) : -f(l)));
+
+  /// Positive: I pay my Manager. Negative: my Manager pays me.
+  int get leftPaise => _signed((l) => l.leftPaise);
+  int get todayPaise => _signed((l) => l.todayPaise);
+
+  /// What isn't today's: earlier days, less payments.
+  int get earlierPaise => leftPaise - todayPaise;
+  bool get iPay => leftPaise > 0;
+
+  Iterable<SettlementTransfer> get transfers => lines.expand((l) => l.transfers);
+  Iterable<SettlementTransfer> get pending => transfers.where((t) => t.status == 'pendingAck');
+
+  bool get disputed => lines.any((l) => l.disputed.isNotEmpty);
+  bool get hasToday => lines.any((l) => l.todayPaise > 0);
+
+  MoneyLineState get state {
+    if (leftPaise == 0) return MoneyLineState.done;
+    return pending.isNotEmpty ? MoneyLineState.waiting : MoneyLineState.open;
+  }
 }

@@ -1293,7 +1293,7 @@ class _CreateCouponSheetState extends State<_CreateCouponSheet> {
                       shrinkWrap: true,
                       children: [
                         for (final product in widget.products)
-                          CheckboxListTile(
+                          Material(type: MaterialType.transparency, child: CheckboxListTile(
                             dense: true,
                             value: _selectedProductIds.contains(product.id),
                             title: Text(
@@ -1307,7 +1307,7 @@ class _CreateCouponSheetState extends State<_CreateCouponSheet> {
                                 _selectedProductIds.remove(product.id);
                               }
                             }),
-                          ),
+                          )),
                       ],
                     ),
                   ),

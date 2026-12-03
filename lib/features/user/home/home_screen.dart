@@ -165,7 +165,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         v.category?.toLowerCase() == _selectedCategory!.name.toLowerCase();
     final shopsInView = {
       for (final v in vendorsAsync.valueOrNull ?? const <Account>[])
-        if (v.status == AccountStatus.active && inSelectedCategory(v)) v.id,
+        if (v.status == AccountStatus.active && inSelectedCategory(v) && vendorCategoryEnabled(v, selectedTerritory)) v.id,
     };
     final stocked = [
       for (final e in catalog)
@@ -203,9 +203,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // future date, or one whose run has ended, correctly stays hidden here
     // without needing its status flipped by anything. The provider already
     // returns only this territory's promotions (by ID or by name).
+    final categoryOffVendorIds = {
+      for (final v in vendorsAsync.valueOrNull ?? const <Account>[])
+        if (!vendorCategoryEnabled(v, selectedTerritory)) v.id,
+    };
     final promotedVendors =
         (ref.watch(firestorePromotionsProvider).valueOrNull ?? const [])
             .where((p) => p.isLiveNow)
+            // Not for a shop whose category is off in this territory.
+            .where((p) => p.isAppPromotion || !categoryOffVendorIds.contains(p.vendorId))
             .toList();
     // Coupons published below Promotions — only from vendors that are
     // actually orderable right now (active + in the selected territory),

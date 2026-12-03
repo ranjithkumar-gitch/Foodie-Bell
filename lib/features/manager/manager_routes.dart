@@ -10,7 +10,6 @@ import 'drivers/manager_driver_detail_screen.dart';
 import 'drivers/manager_driver_list_screen.dart';
 import 'refunds/manager_refunds_screen.dart';
 import 'incidents/manager_incidents_screen.dart';
-import 'marketing/manager_marketing_tracker_screen.dart';
 import 'notifications/manager_notifications_screen.dart';
 import 'oversight/manager_order_oversight_screen.dart';
 import 'profile/manager_profile_screen.dart';
@@ -114,7 +113,6 @@ List<RouteBase> get managerRoutes => [
 
   GoRoute(path: '/manager/settlement/history', name: 'managerSettlementHistory', builder: (context, state) => const ManagerSettlementHistoryScreen()),
   GoRoute(path: '/manager/reports/earnings', name: 'managerTerritoryEarnings', builder: (context, state) => const ManagerTerritoryEarningsScreen()),
-  GoRoute(path: '/manager/marketing', name: 'managerMarketingTracker', builder: (context, state) => const ManagerMarketingTrackerScreen()),
   GoRoute(path: '/manager/promotions', name: 'managerPromotionApprovals', builder: (context, state) => const ManagerPromotionApprovalsScreen()),
   GoRoute(path: '/manager/orders', name: 'managerOrderOversight', builder: (context, state) => const ManagerOrderOversightScreen()),
   GoRoute(path: '/manager/incidents', name: 'managerIncidents', builder: (context, state) => const ManagerIncidentsScreen()),

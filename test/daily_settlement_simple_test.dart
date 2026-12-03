@@ -11,6 +11,7 @@ import 'package:foodiebell/data/models/order.dart';
 import 'package:foodiebell/data/providers/earnings_provider.dart';
 import 'package:foodiebell/data/providers/settlement_provider.dart';
 import 'package:foodiebell/features/manager/settlement/manager_today_money_card.dart';
+import 'package:foodiebell/features/manager/settlement/settlement_payment_sheet.dart';
 import 'package:foodiebell/shared/settlement/daily_money.dart';
 import 'package:foodiebell/shared/settlement/party_today_money_card.dart';
 
@@ -138,9 +139,56 @@ void main() {
       expect(lines.every((l) => l.settledTogether), isTrue);
     });
 
-    test('carried-over money is in the same line', () {
-      final l = managerMoneyLines(_statement(obligations: [_ob(_d, _m, 27500, opening: 10000)]), _m).single;
-      expect(managerLineText(l, l.outstandingPaise), contains('from earlier days'));
+  });
+
+  group('one net amount per person (2026-12-03)', () {
+    test('a driver\'s cash less their delivery fees is one amount', () {
+      final nets = managerPartyNets(_statement(), _m);
+      expect([for (final n in nets) (n.party, n.leftPaise(const {}))], [(_d, 15500), (_v, -13500), ('quicky', -1250)]);
+      expect(managerNetTitle(nets.first, 15500), 'Pays you ₹155');
+      expect(managerNetDetail(nets.first), '₹175 COD cash − ₹20 delivery fees · 1 order');
+      expect(managerNetTitle(nets[1], -13500), 'You pay ₹135');
+    });
+
+    test('paying the net amount settles the person, before and after the statement reloads', () {
+      final paid = _t('t1', _d, _m, 15500, status: 'confirmed', counterparty: _d);
+      expect(managerPartyNets(_statement(), _m, transfers: [paid]).last.state(const {}), MoneyLineState.done);
+      final reloaded = _statement(
+        obligations: [_ob(_d, _m, 2000, settled: 15500), _ob(_m, _d, 2000)],
+        paymentsMade: [
+          {'transferId': 't1'},
+        ],
+      );
+      expect(managerPartyNets(reloaded, _m, transfers: [paid]).single.state({'t1'}), MoneyLineState.done);
+    });
+
+    test('a part payment leaves the rest; paying too much turns it round', () {
+      int left(int paid) => managerPartyNets(_statement(), _m, transfers: [_t('t1', _d, _m, paid, status: 'confirmed', counterparty: _d)])
+          .firstWhere((n) => n.party == _d)
+          .leftPaise(const {});
+      expect([left(10000), left(20000)], [5500, -4500]);
+    });
+
+    test('money from earlier days is in the amount and said so', () {
+      // Settled net yesterday: both gross rows carry 2000, which cancel out.
+      final n = managerPartyNets(_statement(obligations: [_ob(_d, _m, 19500, opening: 2000), _ob(_m, _d, 4000, opening: 2000)]), _m).single;
+      expect([n.leftPaise(const {}), n.openingPaise], [15500, 0]);
+      expect(managerNetDetail(n), isNot(contains('earlier')));
+      final owed = managerPartyNets(_statement(obligations: [_ob(_d, _m, 27500, opening: 10000)]), _m).single;
+      expect(managerNetDetail(owed), contains('₹100 owed to you from earlier days'));
+    });
+
+    test('a driver and a shop see the same net amount as their Manager', () {
+      final d = PartyNet(driverMoneyLines([_earn(_day, {'codCollectedPaise': 17500, 'earningsPaise': 2000})], _day, _d, const []));
+      expect(partyNetTitle(d), 'Pay your Manager ₹155');
+      expect(partyNetDetail(d), '₹175 COD cash − ₹20 delivery fees');
+      final fee = PartyNet(driverMoneyLines([_earn(_day, {'dayFeePaise': 2500, 'earningsPaise': 6000})], _day, _d, const []));
+      expect(partyNetTitle(fee), 'Your Manager pays you ₹35');
+      expect(partyNetDetail(fee), '₹60 delivery fees − ₹25 day fee');
+      final v = PartyNet(vendorMoneyLines([_earn(_day, {'earningsPaise': 13500, 'upiTotalPaise': 17500})], _day, _v, const []));
+      expect(partyNetTitle(v), 'Pay your Manager ₹40');
+      final settled = PartyNet(driverMoneyLines([_earn(_day, {'dayFeePaise': 2500, 'earningsPaise': 6000})], _day, _d, [_t('t1', _m, _d, 3500, status: 'confirmed', counterparty: _d)]));
+      expect(settled.state, MoneyLineState.done);
     });
   });
 
@@ -167,7 +215,7 @@ void main() {
       final withOrders = driverMoneyLines([_earn(_day, {'codCollectedPaise': 35000, 'dayFeePaise': 2500, 'earningsPaise': 4000}, orders: 2)], _day, _d, const []);
       final cod = withOrders.firstWhere((l) => l.kind == MoneyLineKind.codCash);
       expect([cod.leftPaise, cod.todayDayFeePaise], [37500, 2500]);
-      expect(partyLineTitle(cod, cod.leftPaise), contains('COD cash + ₹25 day fee'));
+      expect(partyNetDetail(PartyNet(withOrders)), '₹375 COD cash + day fee − ₹40 delivery fees');
 
       final feeOnly = driverMoneyLines([_earn(_day, {'dayFeePaise': 2500}, orders: 0)], _day, _d, const []);
       expect(feeOnly.single.kind, MoneyLineKind.codCash);
@@ -182,7 +230,7 @@ void main() {
       });
       final l = managerMoneyLines(s, _m).first;
       expect([l.kind, l.outstandingPaise, l.dayFeePaise], [MoneyLineKind.codCash, 20000, 2500]);
-      expect(managerLineText(l, l.outstandingPaise), contains('day fee'));
+      expect(managerNetDetail(managerPartyNets(s, _m).first), contains('day fee'));
     });
   });
 
@@ -203,9 +251,8 @@ void main() {
   });
 
   group('cards', () {
-    testWidgets('Manager: one button per line, pre-filled; a payment the other side recorded gets Yes / No', (tester) async {
-      ManagerMoneyLine? recorded;
-      int? amount;
+    testWidgets('Manager: one button per person, with the net amount; an old recorded payment still gets Yes / No', (tester) async {
+      (String, int)? recorded;
       (String, bool)? answered;
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
@@ -213,21 +260,52 @@ void main() {
             child: ManagerTodayMoneyCard(
               statement: _statement(),
               managerKey: _m,
-              transfers: [_t('t9', _m, _d, 2000, counterparty: _m)],
+              transfers: [_t('t9', _m, _v, 13500, counterparty: _m)],
               partyName: (p) => p,
-              onRecord: (l, a) => (recorded, amount) = (l, a),
+              onRecord: (p, a) => recorded = (p, a),
               onAnswer: (t, ok) => answered = (t.id, ok),
             ),
           ),
         ),
       ));
-      expect(find.text('0 of 4 done'), findsOneWidget);
-      expect(find.text('COLLECT'), findsOneWidget);
-      expect(find.text('Waiting for the other side to confirm: 1'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('record:pay:$_v')));
-      expect((recorded?.kind, amount), (MoneyLineKind.shopPayout, 13500));
+      expect(find.text('0 of 3 done'), findsOneWidget);
+      expect(find.text('Pays you ₹155'), findsOneWidget);
+      // QuickMandi marks its own money; the shop's is already recorded.
+      expect(find.text('Received'), findsOneWidget);
+      expect(find.text('Paid'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('record:$_d')));
+      expect(recorded, (_d, 15500));
       await tester.tap(find.byKey(const ValueKey('confirm:t9')));
       expect(answered, ('t9', true));
+    });
+
+    testWidgets('Cash or UPI is one tap and saves the whole amount; a different amount needs "Change"', (tester) async {
+      SettlementPaymentInput? got;
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => got = await showModalBottomSheet<SettlementPaymentInput>(
+              context: context,
+              isScrollControlled: true,
+              builder: (_) => const SettlementPaymentSheet(title: 'Received from Ravi', suggestedPaise: 15500),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settleUpi')));
+      await tester.pumpAndSettle();
+      expect(got, (amountPaise: 15500, upi: true, reference: null));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('settleChange')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('settleAmount')), '100');
+      await tester.tap(find.byKey(const Key('settleCash')));
+      await tester.pumpAndSettle();
+      expect(got, (amountPaise: 10000, upi: false, reference: null));
     });
 
     testWidgets('a closed (past) day shows its lines but no Received / Paid', (tester) async {
@@ -240,7 +318,7 @@ void main() {
                 managerKey: _m,
                 transfers: const [],
                 partyName: (p) => p,
-                onRecord: (l, a) {},
+                onRecord: (p, a) {},
                 onAnswer: (t, ok) {},
                 readOnly: true,
               ),
@@ -248,19 +326,18 @@ void main() {
           ),
         ),
       ));
-      expect(find.text('COLLECT'), findsOneWidget);
+      expect(find.text('Pays you ₹155'), findsOneWidget);
       expect(find.text('Received'), findsNothing);
       expect(find.text('Paid'), findsNothing);
     });
 
-    testWidgets('Driver: the Manager\'s "Received" is confirmed with "Yes, I handed it over"', (tester) async {
+    testWidgets('Driver: the Manager\'s "Received" is confirmed with "Yes, I paid it"', (tester) async {
       final lines = driverMoneyLines([_earn(_day, {'codCollectedPaise': 17500, 'earningsPaise': 2000})], _day, _d, [_t('t1', _d, _m, 17500, counterparty: _d)]);
       await tester.pumpWidget(ProviderScope(
         child: MaterialApp(home: Scaffold(body: SingleChildScrollView(child: PartyTodayMoneyCard(lines: lines, me: _d)))),
       ));
-      expect(find.textContaining('COD cash to your Manager'), findsOneWidget);
-      expect(find.text('Yes, I handed it over'), findsOneWidget);
-      expect(find.text('Waiting for your Manager to pay you.'), findsOneWidget);
+      expect(find.text('Pay your Manager ₹155'), findsOneWidget);
+      expect(find.text('Yes, I paid it'), findsOneWidget);
     });
 
     testWidgets('nothing open shows a calm empty line', (tester) async {

@@ -15,6 +15,7 @@ import 'package:foodiebell/core/maps/maps_availability.dart';
 import 'package:foodiebell/data/models/order.dart';
 import 'package:foodiebell/data/providers/firestore_orders_provider.dart';
 import 'package:foodiebell/features/driver/driver_location_tracker.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:geolocator/geolocator.dart';
 
 class FakeGeo extends GeolocatorPlatform {
@@ -93,7 +94,9 @@ Future<({ProviderContainer container, StateController<String?> driver})> _wire(
   required DriverLocationTracker tracker,
   required Stream<List<Order>> orders,
   String? driverId = 'd1',
+  bool? consent = true,
 }) async {
+  SharedPreferences.setMockInitialValues({'live_sharing_consent_d1': ?consent});
   final driver = StateProvider<String?>((ref) => driverId);
   final scope = ProviderScope(
     overrides: [
@@ -302,7 +305,7 @@ void main() {
       final wired = await _wire(tester, tracker: tracker, orders: orders.stream, driverId: null);
       wired.driver.state = 'd1';
       await _settle(tester);
-      expect([tracker.isTracking, tracker.onDelivery], [true, false], reason: 'signed-in Driver, no delivery: foreground only');
+      expect([tracker.isTracking, tracker.onDelivery], [false, false], reason: 'signed-in Driver, no delivery: nothing is read');
       for (final (label, end) in [
         ('completed', _order('o1', OrderStatus.delivered)),
         ('cancelled', _order('o1', OrderStatus.cancelled)),
@@ -328,13 +331,30 @@ void main() {
         await _settle(tester);
         expect([tracker.onDelivery, tracker.activeOrderIds], [false, <String>{}], reason: label);
         w.orders.clear();
-        clock = clock.add(const Duration(seconds: 11));
-        geo.latest.add(_pos(17.1));
-        await _settle(tester);
         expect(w.orders, isEmpty, reason: 'no more writes to the order after $label');
-        expect(geo.openStreams, 1, reason: '15: never more than one stream');
+        expect([tracker.isTracking, geo.openStreams], [false, 0], reason: 'no delivery, no GPS');
       }
       await tester.runAsync(tracker.stop);
+    });
+
+    for (final consent in [null, false]) {
+      testWidgets('no agreement ($consent): a delivery never starts sharing', (tester) async {
+        final tracker = DriverLocationTracker(writeOrder: _Writes().writeOrder);
+        await _wire(tester, tracker: tracker, orders: Stream.value([_order('o1', OrderStatus.pickedUp)]), consent: consent);
+        await _settle(tester);
+        expect([tracker.isTracking, geo.streams.length, geo.permissionRequests], [false, 0, 0]);
+      });
+    }
+
+    test('leaving the app stops GPS; coming back resumes it', () async {
+      final t = DriverLocationTracker(writeOrder: _Writes().writeOrder);
+      await t.start('d1');
+      expect(geo.openStreams, 1);
+      await t.pause();
+      expect([t.isTracking, geo.openStreams], [false, 0]);
+      await t.retryIfIdle();
+      expect([t.isTracking, geo.openStreams], [true, 1]);
+      await t.stop();
     });
 
     testWidgets('13, 16: signing out stops tracking and closes the stream', (tester) async {

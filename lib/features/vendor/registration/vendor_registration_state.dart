@@ -14,7 +14,6 @@ class VendorRegistrationDraft {
   const VendorRegistrationDraft({
     this.shopName = '',
     this.category = VendorCategory.food,
-    this.subCategories = const [],
     this.ownerName = '',
     this.phone = '',
     this.managerCode = '',
@@ -29,7 +28,6 @@ class VendorRegistrationDraft {
 
   final String shopName;
   final VendorCategory category;
-  final List<String> subCategories;
   final String ownerName;
   final String phone;
   final String managerCode;
@@ -44,7 +42,6 @@ class VendorRegistrationDraft {
   VendorRegistrationDraft copyWith({
     String? shopName,
     VendorCategory? category,
-    List<String>? subCategories,
     String? ownerName,
     String? phone,
     String? managerCode,
@@ -58,7 +55,6 @@ class VendorRegistrationDraft {
   }) => VendorRegistrationDraft(
     shopName: shopName ?? this.shopName,
     category: category ?? this.category,
-    subCategories: subCategories ?? this.subCategories,
     ownerName: ownerName ?? this.ownerName,
     phone: phone ?? this.phone,
     managerCode: managerCode ?? this.managerCode,

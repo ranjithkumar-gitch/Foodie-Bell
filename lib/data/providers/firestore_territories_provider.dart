@@ -78,9 +78,9 @@ Future<void> assignTerritory(String territoryId, {required String managerId, req
   });
 }
 
-/// A Manager turning a category on/off for their own territory
-/// (`manager_categories_screen.dart`) — replaces the whole
-/// [Territory.disabledCategoryIds] list with [disabledCategoryIds]; the
-/// caller always sends the full intended list, not a single toggle.
-Future<void> setTerritoryDisabledCategories(String territoryId, List<String> disabledCategoryIds) =>
-    territoriesCollection.doc(territoryId).update({'disabledCategoryIds': disabledCategoryIds});
+/// A Manager turning one category on or off for their own territory
+/// (`manager_categories_screen.dart`). Changes just that category, so two
+/// Managers of the same territory never undo each other's switches.
+Future<void> setTerritoryCategoryEnabled(String territoryId, String categoryId, bool enabled) => territoriesCollection.doc(territoryId).update({
+  'disabledCategoryIds': enabled ? FieldValue.arrayRemove([categoryId]) : FieldValue.arrayUnion([categoryId]),
+});

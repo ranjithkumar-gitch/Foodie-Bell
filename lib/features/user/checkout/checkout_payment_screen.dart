@@ -28,8 +28,10 @@ final _checkoutQuoteProvider = FutureProvider.autoDispose.family<OrderQuote, Str
   );
 });
 
-/// Checkout – Payment Method (spec §4.10): Cash on Delivery, or UPI paid
-/// straight to the shop when the shop has a UPI ID.
+/// Checkout – Payment Method (spec §4.10): UPI, paid straight to the shop.
+/// Cash on Delivery is off for now (2026-12-03; the server refuses it too,
+/// `COD_ENABLED` in the functions), so a shop without a UPI ID can't take
+/// orders.
 ///
 /// Every amount here comes from the server (`quoteOrder`): item prices from
 /// the shop's catalogue, the delivery fee by road distance from the shop,
@@ -49,21 +51,12 @@ class CheckoutPaymentScreen extends ConsumerStatefulWidget {
 }
 
 class _CheckoutPaymentScreenState extends ConsumerState<CheckoutPaymentScreen> {
-  PaymentMethod _payment = PaymentMethod.cod;
   bool _placingOrder = false;
   String? _error;
 
   /// Same for every retry of this checkout, so a repeated tap or a retried
   /// request returns the order already placed instead of a second one.
   final String _idempotencyKey = List.generate(24, (_) => Random.secure().nextInt(36).toRadixString(36)).join();
-
-  void _selectPayment(PaymentMethod method) {
-    if (_placingOrder) return;
-    setState(() {
-      _payment = method;
-      _error = null;
-    });
-  }
 
   Future<void> _placeOrder(String quoteKey) async {
     final k = jsonDecode(quoteKey) as Map<String, dynamic>;
@@ -78,7 +71,7 @@ class _CheckoutPaymentScreenState extends ConsumerState<CheckoutPaymentScreen> {
         addressId: k['addressId'] as String,
         couponId: k['couponId'] as String?,
         items: [for (final i in k['items'] as List) (productId: i[0] as String, quantity: i[1] as int)],
-        paymentMethod: _payment,
+        paymentMethod: PaymentMethod.upi,
         expectedTotalPaise: ref.read(_checkoutQuoteProvider(quoteKey)).valueOrNull?.money.customerTotal,
       );
       ref.read(cartProvider.notifier).clear();
@@ -114,8 +107,8 @@ class _CheckoutPaymentScreenState extends ConsumerState<CheckoutPaymentScreen> {
     final quoteAsync = quoteKey == null ? null : ref.watch(_checkoutQuoteProvider(quoteKey));
     final quote = quoteAsync?.valueOrNull;
     final quoteError = quoteAsync?.error;
-    final upiAvailable = quote?.vendorUpiId != null;
-    if (_payment == PaymentMethod.upi && quote != null && !upiAvailable) _payment = PaymentMethod.cod;
+    // Only known once the quote is in.
+    final noUpi = quote != null && quote.vendorUpiId == null;
     final money = quote?.money;
     final total = money == null ? null : money.customerTotal / 100;
 
@@ -151,21 +144,11 @@ class _CheckoutPaymentScreenState extends ConsumerState<CheckoutPaymentScreen> {
           const SizedBox(height: 16),
           _SectionCard(
             title: context.l10n.checkoutPaymentMethod,
-            child: Column(
-              children: [
-                _PaymentTile(icon: Icons.payments_outlined, label: context.l10n.paymentCod, subtitle: context.l10n.paymentCodSubtitle, selected: _payment == PaymentMethod.cod, onTap: () => _selectPayment(PaymentMethod.cod)),
-                const SizedBox(height: 10),
-                _PaymentTile(
-                  icon: Icons.qr_code_2_rounded,
-                  label: context.l10n.paymentUpi,
-                  subtitle: upiAvailable
-                      ? 'Pay the shop directly from your UPI app after placing the order. The shop confirms when the money arrives.'
-                      : 'This shop doesn’t accept UPI yet',
-                  selected: _payment == PaymentMethod.upi,
-                  enabled: upiAvailable,
-                  onTap: () => _selectPayment(PaymentMethod.upi),
-                ),
-              ],
+            child: _PaymentTile(
+              icon: Icons.qr_code_2_rounded,
+              label: context.l10n.paymentUpi,
+              subtitle: noUpi ? context.l10n.checkoutShopNoUpi : context.l10n.checkoutUpiHow,
+              enabled: !noUpi,
             ),
           ),
           const SizedBox(height: 16),
@@ -219,7 +202,7 @@ class _CheckoutPaymentScreenState extends ConsumerState<CheckoutPaymentScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
           child: ElevatedButton(
-            onPressed: (quoteKey == null || total == null || _placingOrder) ? null : () => _placeOrder(quoteKey),
+            onPressed: (quoteKey == null || total == null || noUpi || _placingOrder) ? null : () => _placeOrder(quoteKey),
             child: _placingOrder
                 ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.4))
                 : Text(total == null ? context.l10n.checkoutPaymentTitle : context.l10n.checkoutPlaceOrder(AppFormat.currency(total))),
@@ -255,33 +238,28 @@ class _SectionCard extends StatelessWidget {
 }
 
 class _PaymentTile extends StatelessWidget {
-  const _PaymentTile({required this.icon, required this.label, required this.subtitle, required this.selected, required this.onTap, this.enabled = true});
+  const _PaymentTile({required this.icon, required this.label, required this.subtitle, this.enabled = true});
 
   final IconData icon;
   final String label;
   final String subtitle;
-  final bool selected;
   final bool enabled;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.colors;
     return Opacity(
       opacity: enabled ? 1 : 0.45,
-      child: InkWell(
-        onTap: enabled ? onTap : null,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
+      child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: selected ? palette.primaryLight.withValues(alpha: 0.18) : palette.surfaceMuted,
+            color: enabled ? palette.primaryLight.withValues(alpha: 0.18) : palette.surfaceMuted,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: selected ? palette.primary : Colors.transparent, width: 1.4),
+            border: Border.all(color: enabled ? palette.primary : Colors.transparent, width: 1.4),
           ),
           child: Row(
             children: [
-              Icon(icon, color: selected ? palette.primary : palette.textSecondary),
+              Icon(icon, color: enabled ? palette.primary : palette.textSecondary),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -294,14 +272,13 @@ class _PaymentTile extends StatelessWidget {
                 ),
               ),
               Icon(
-                enabled ? (selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded) : Icons.lock_outline_rounded,
-                color: selected ? palette.primary : palette.textMuted,
+                enabled ? Icons.radio_button_checked_rounded : Icons.lock_outline_rounded,
+                color: enabled ? palette.primary : palette.textMuted,
                 size: enabled ? 24 : 18,
               ),
             ],
           ),
         ),
-      ),
     );
   }
 }

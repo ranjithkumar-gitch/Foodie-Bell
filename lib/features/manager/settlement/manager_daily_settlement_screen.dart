@@ -14,7 +14,6 @@ import '../../../data/providers/firestore_orders_provider.dart';
 import '../../../data/providers/firestore_vendors_provider.dart';
 import '../../../data/providers/order_actions.dart';
 import '../../../data/providers/settlement_provider.dart';
-import '../../../shared/settlement/daily_money.dart';
 import 'cancellation_settlement_section.dart';
 import 'manager_today_money_card.dart';
 import 'propose_adjustment_sheet.dart';
@@ -119,11 +118,6 @@ class _ManagerDailySettlementScreenState extends ConsumerState<ManagerDailySettl
     return '${kind == 'vendor' ? 'Shop' : 'Driver'}: ${name ?? id}';
   }
 
-  /// A "Received" / "Paid" tap on a Today's-money line: the same general
-  /// payment as "Who owes whom", for that one pair and direction.
-  Future<void> _recordLine(ManagerMoneyLine line, int amountPaise, String managerKey) =>
-      _recordPayment(line.party, line.collect ? amountPaise : -amountPaise, managerKey, cash: line.kind == MoneyLineKind.codCash);
-
   /// Confirms or rejects a payment the other side recorded.
   Future<void> _answer(SettlementTransfer t, bool confirm) async {
     String? note;
@@ -171,16 +165,15 @@ class _ManagerDailySettlementScreenState extends ConsumerState<ManagerDailySettl
     }
   }
 
-  Future<void> _recordPayment(PartyKey party, int balance, String managerKey, {bool cash = false}) async {
+  Future<void> _recordPayment(PartyKey party, int balance, String managerKey) async {
     final fromParty = balance > 0 ? party : managerKey;
     final toParty = balance > 0 ? managerKey : party;
     final result = await showModalBottomSheet<SettlementPaymentInput>(
       context: context,
       isScrollControlled: true,
       builder: (context) => SettlementPaymentSheet(
-        title: balance > 0 ? 'Payment received from ${_partyName(party, managerKey.split(':').last)}' : 'Payment made to ${_partyName(party, managerKey.split(':').last)}',
+        title: balance > 0 ? 'Received from ${_partyName(party, managerKey.split(':').last)}' : 'Paid to ${_partyName(party, managerKey.split(':').last)}',
         suggestedPaise: balance.abs(),
-        initialUpi: !cash,
       ),
     );
     if (result == null || _day == null) return;
@@ -271,8 +264,6 @@ class _ManagerDailySettlementScreenState extends ConsumerState<ManagerDailySettl
               Expanded(child: Text(_day == null ? 'Settlement' : 'Settlement day ${dmyKey(_day!)}', style: Theme.of(context).textTheme.titleLarge)),
               if (s != null) _StatusChip(status: s.status),
             ]),
-            const SizedBox(height: 4),
-            Text('Orders delivered after the cut-off count towards the next day.', style: TextStyle(color: palette.textSecondary, fontSize: 12.5)),
             if (closed) ...[
               const SizedBox(height: 10),
               Container(
@@ -294,22 +285,10 @@ class _ManagerDailySettlementScreenState extends ConsumerState<ManagerDailySettl
                 managerKey: managerKey,
                 transfers: ref.watch(myTransfersProvider).valueOrNull ?? const <SettlementTransfer>[],
                 partyName: (p) => _partyName(p, managerId),
-                onRecord: (line, amount) => _recordLine(line, amount, managerKey),
+                onRecord: (party, net) => _recordPayment(party, net, managerKey),
                 onAnswer: _answer,
                 readOnly: closed,
               ),
-              if (s.customerRefunds case final r? when r.values.any((v) => v != 0)) ...[
-                const SizedBox(height: 18),
-                Text('Customer refunds (owed by shops, not you)', key: const Key('statementCustomerRefunds'), style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 6),
-                _Box(children: [
-                  _Line('Owed (assessed)', _rupees(r['owedPaise'] ?? 0)),
-                  _Line('Refund confirmed', _rupees(r['refundedPaise'] ?? 0)),
-                  _Line('Refund initiated — awaiting confirmation', _rupees(r['awaitingConfirmationPaise'] ?? 0)),
-                  _Line('Refund disputed', _rupees(r['disputedPaise'] ?? 0)),
-                  _Line('Still owed', _rupees(r['outstandingPaise'] ?? 0), strong: true),
-                ]),
-              ],
               if (hasCancellation) ...[
               const SizedBox(height: 18),
               CancellationSettlementSection(
@@ -361,6 +340,8 @@ class _ManagerDailySettlementScreenState extends ConsumerState<ManagerDailySettl
                 ),
               ),
               if (_showDetails) ...[
+                Text('Orders delivered after the cut-off count towards the next day.', style: TextStyle(color: palette.textSecondary, fontSize: 12.5)),
+                const SizedBox(height: 12),
                 const _PricingCard(),
                 const SizedBox(height: 16),
               _Box(children: [
@@ -390,26 +371,18 @@ class _ManagerDailySettlementScreenState extends ConsumerState<ManagerDailySettl
                   _Line('QuickMandi’s share of day fees', _rupees(s.total('driverDayFeeQuickyPaise'))),
                 ],
               ]),
-              const SizedBox(height: 18),
-              Text('Who owes whom', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 4),
-              Text('Order money, including anything left over from earlier days. Cancellation charges are settled above.', style: TextStyle(color: palette.textSecondary, fontSize: 12.5)),
-              const SizedBox(height: 8),
-              ...[
-                for (final e in s.generalBalances.entries)
-                  if (e.value != 0 && e.key != managerKey)
-                    _BalanceTile(
-                      name: _partyName(e.key, managerId),
-                      // A Vendor/Driver/Customer with a positive balance owes
-                      // the hub; Quicky (and anyone owed) is paid by you.
-                      text: e.value > 0 ? 'owes you ${_rupees(e.value)}' : 'you owe ${_rupees(-e.value)}',
-                      owesYou: e.value > 0,
-                      // QuickMandi marks money with it settled itself (2026-11-20).
-                      onRecord: closed || e.key.startsWith('user:') || e.key == 'quicky' ? null : () => _recordPayment(e.key, e.value, managerKey),
-                    ),
+              if (s.customerRefunds case final r? when r.values.any((v) => v != 0)) ...[
+                const SizedBox(height: 18),
+                Text('Customer refunds (owed by shops, not you)', key: const Key('statementCustomerRefunds'), style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 6),
+                _Box(children: [
+                  _Line('Owed (assessed)', _rupees(r['owedPaise'] ?? 0)),
+                  _Line('Refund confirmed', _rupees(r['refundedPaise'] ?? 0)),
+                  _Line('Refund initiated — awaiting confirmation', _rupees(r['awaitingConfirmationPaise'] ?? 0)),
+                  _Line('Refund disputed', _rupees(r['disputedPaise'] ?? 0)),
+                  _Line('Still owed', _rupees(r['outstandingPaise'] ?? 0), strong: true),
+                ]),
               ],
-              if (s.generalBalances.entries.every((e) => e.value == 0 || e.key == managerKey))
-                Text('Everything is settled.', style: TextStyle(color: palette.success, fontWeight: FontWeight.w700)),
               if (s.paymentsAwaitingAcknowledgement.isNotEmpty) ...[
                 const SizedBox(height: 18),
                 Text('Waiting for the other side to confirm', style: Theme.of(context).textTheme.titleMedium),
@@ -547,36 +520,6 @@ class _Line extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(children: [Expanded(child: Text(label, style: style)), Text(value, style: style)]),
-    );
-  }
-}
-
-class _BalanceTile extends StatelessWidget {
-  const _BalanceTile({required this.name, required this.text, required this.owesYou, required this.onRecord});
-  final String name;
-  final String text;
-  final bool owesYou;
-  final VoidCallback? onRecord;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.colors;
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
-                Text(text, style: TextStyle(color: owesYou ? palette.success : palette.warning, fontWeight: FontWeight.w600)),
-              ]),
-            ),
-            if (onRecord != null) TextButton(onPressed: onRecord, child: Text(owesYou ? 'Got paid' : 'Paid')),
-          ],
-        ),
-      ),
     );
   }
 }

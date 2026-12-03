@@ -10,7 +10,7 @@ import 'vendor_registration_scaffold.dart';
 import 'vendor_registration_state.dart';
 
 /// Registration step 1 — Business Details (spec §5.1): shop name, category,
-/// sub-category tags, owner name, and a phone number collected here purely
+/// owner name, and a phone number collected here purely
 /// for display (the actual OTP verification happens at the very end of the
 /// wizard, via the shared `/auth/phone` screen — see vendor_routes.dart).
 class VendorBusinessDetailsScreen extends ConsumerStatefulWidget {
@@ -32,16 +32,13 @@ class _VendorBusinessDetailsScreenState
   late final _phoneController = TextEditingController(
     text: ref.read(vendorRegistrationProvider).phone,
   );
-  final _subCategoryController = TextEditingController();
 
   late VendorCategory _category = ref.read(vendorRegistrationProvider).category;
-  final List<String> _subCategories = [];
   String? _error;
 
   @override
   void initState() {
     super.initState();
-    _subCategories.addAll(ref.read(vendorRegistrationProvider).subCategories);
   }
 
   @override
@@ -49,17 +46,7 @@ class _VendorBusinessDetailsScreenState
     _shopNameController.dispose();
     _ownerNameController.dispose();
     _phoneController.dispose();
-    _subCategoryController.dispose();
     super.dispose();
-  }
-
-  void _addSubCategory() {
-    final tag = _subCategoryController.text.trim();
-    if (tag.isEmpty || _subCategories.contains(tag)) return;
-    setState(() {
-      _subCategories.add(tag);
-      _subCategoryController.clear();
-    });
   }
 
   void _continue() {
@@ -79,7 +66,6 @@ class _VendorBusinessDetailsScreenState
           (d) => d.copyWith(
             shopName: _shopNameController.text.trim(),
             category: _category,
-            subCategories: _subCategories,
             ownerName: _ownerNameController.text.trim(),
             phone: _phoneController.text.trim(),
           ),
@@ -131,48 +117,6 @@ class _VendorBusinessDetailsScreenState
               ),
           ],
         ),
-        const SizedBox(height: 18),
-        Text(
-          'Sub-categories',
-          style: TextStyle(
-            fontWeight: FontWeight.w700,
-            fontSize: 13,
-            color: palette.textPrimary,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _subCategoryController,
-                decoration: const InputDecoration(
-                  hintText: 'e.g. Pizza, Desserts',
-                ),
-                onSubmitted: (_) => _addSubCategory(),
-              ),
-            ),
-            const SizedBox(width: 10),
-            OutlinedButton(
-              onPressed: _addSubCategory,
-              child: const Text('Add'),
-            ),
-          ],
-        ),
-        if (_subCategories.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final tag in _subCategories)
-                Chip(
-                  label: Text(tag),
-                  onDeleted: () => setState(() => _subCategories.remove(tag)),
-                ),
-            ],
-          ),
-        ],
         const SizedBox(height: 18),
         AppTextField(
           label: 'Owner name',

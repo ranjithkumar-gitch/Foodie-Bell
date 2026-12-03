@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -69,15 +70,18 @@ class _ListOrderStatusScreenState extends ConsumerState<ListOrderStatusScreen> {
   Future<void> _pay(ListOrderRequest request) async {
     final amount = request.quotedAmount ?? 0;
     final upiId = request.quote?.vendorUpiId;
+    var openedUpiApp = false;
     if (upiId != null) {
       final paid = await _payWithUpiApp(request, upiId, amount);
-      if (paid != true || !mounted) return;
+      // Null: no UPI app here — they can still pay from another phone.
+      if (paid == false || !mounted) return;
+      openedUpiApp = paid == true;
     }
     if (!mounted) return;
     final confirmed = await showModalBottomSheet<bool>(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (context) => _PayConfirmSheet(amount: amount, vendorName: request.vendorName, openedUpiApp: upiId != null),
+      builder: (context) => _PayConfirmSheet(amount: amount, vendorName: request.vendorName, openedUpiApp: openedUpiApp, upiId: upiId),
     );
     if (confirmed != true) return;
     await _run(
@@ -223,6 +227,23 @@ class _StatusCard extends StatelessWidget {
                   _QuoteLine(label: 'Items', paise: quote.itemsPaise),
                   _QuoteLine(label: 'Delivery fee', paise: quote.deliveryFeePaise),
                   if (quote.platformFeePaise > 0) _QuoteLine(label: 'Platform fee', paise: quote.platformFeePaise),
+                  if (quote.vendorUpiId case final upiId?) ...[
+                    const SizedBox(height: 12),
+                    Text('Pay to this UPI ID', style: TextStyle(color: palette.textSecondary, fontSize: 14)),
+                    Row(
+                      children: [
+                        Expanded(child: SelectableText(upiId, key: const Key('shopUpiId'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+                        IconButton(
+                          tooltip: 'Copy UPI ID',
+                          icon: const Icon(Icons.copy_rounded, size: 20),
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(text: upiId));
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('UPI ID copied')));
+                          },
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
                 const SizedBox(height: 12),
                 Text(
@@ -318,7 +339,8 @@ class _QuoteLine extends StatelessWidget {
 /// paid only on "I have paid". [openedUpiApp] says whether a UPI app was
 /// just opened for them; otherwise this also says how to pay.
 class _PayConfirmSheet extends StatelessWidget {
-  const _PayConfirmSheet({required this.amount, required this.vendorName, required this.openedUpiApp});
+  const _PayConfirmSheet({required this.amount, required this.vendorName, required this.openedUpiApp, this.upiId});
+  final String? upiId;
   final double amount;
   final String vendorName;
   final bool openedUpiApp;
@@ -342,7 +364,7 @@ class _PayConfirmSheet extends StatelessWidget {
             Text(
               openedUpiApp
                   ? 'Tap "I have paid" only if ${AppFormat.currency(amount)} left your account.'
-                  : 'Open any UPI app and pay ${AppFormat.currency(amount)} to $vendorName — scan their UPI QR code or use the UPI ID they give you. '
+                  : 'Open any UPI app and pay ${AppFormat.currency(amount)} to ${upiId ?? '$vendorName — scan their UPI QR code or use the UPI ID they give you'}. '
                     'Come back and tap "I have paid" once the money has left your account.',
               style: TextStyle(color: palette.textSecondary, fontSize: 15, height: 1.4),
             ),

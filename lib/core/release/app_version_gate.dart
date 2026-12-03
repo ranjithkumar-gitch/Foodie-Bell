@@ -52,6 +52,9 @@ final appVersionPolicyProvider = StreamProvider<AppVersionPolicy>((ref) {
   return FirebaseFirestore.instance.doc('app_config/app_version').snapshots().map((d) => AppVersionPolicy.fromMap(d.data()));
 });
 
+/// Where "Update now" goes when the policy has no link for this platform.
+const playStoreUrl = 'https://play.google.com/store/apps/details?id=com.codeharbor.quickmandi';
+
 /// Shows [child], or a blocking update screen when this build is below the
 /// server's minimum. While the policy loads, or if it can't be read, the
 /// app runs normally (fail open).
@@ -69,7 +72,7 @@ class AppVersionGate extends ConsumerWidget {
     final policy = ref.watch(appVersionPolicyProvider).valueOrNull;
     final p = platform ?? currentPlatformKey();
     if (policy == null || !policy.blocks(p, buildNumber)) return child;
-    return UpdateRequiredScreen(storeUrl: policy.storeUrl[p], message: policy.message);
+    return UpdateRequiredScreen(storeUrl: policy.storeUrl[p] ?? (p == 'android' ? playStoreUrl : null), message: policy.message);
   }
 }
 

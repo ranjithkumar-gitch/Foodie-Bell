@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/providers/settlement_provider.dart';
 import '../../../data/models/account.dart';
+import '../../../data/models/list_order_request.dart';
 import '../../../data/models/coupon.dart';
 import '../../../data/models/product.dart';
 import '../../../data/models/store_hours.dart';
@@ -27,22 +28,6 @@ import '../translation/translated_text.dart';
 import '../user_constants.dart';
 import '../widgets/product_tile.dart';
 import '../widgets/vendor_distance.dart';
-
-/// "Order via Photo" (`list_order_capture_screen.dart`) is only worth
-/// offering for vendors where customers realistically order off a photo of
-/// what they want rather than a fixed catalogue — Pharmacy, Kirana/Grocery,
-/// Vegetables & Fruits — not a restaurant/Food vendor's plated-menu
-/// ordering. Checks
-/// both [Category.id] and its display label since [Account.category] can
-/// hold either (see `home_screen.dart`'s `matchesCategory` doc comment).
-bool supportsListOrdering(Account account) {
-  final raw = account.category?.toLowerCase() ?? '';
-  return raw.contains('pharmacy') ||
-      raw.contains('kirana') ||
-      raw.contains('grocery') ||
-      raw.contains('vegetable') ||
-      raw.contains('fruit');
-}
 
 /// Vendor Storefront (spec §4.6): banner, product grid grouped by
 /// sub-category — now backed by the real, Manager-approved Vendor `Account`
@@ -469,7 +454,7 @@ class _VendorDetailBodyState extends ConsumerState<_VendorDetailBody>
                       ),
                     ),
                   ],
-                  if (canOrder && supportsListOrdering(account)) ...[
+                  if (canOrder && takesPhotoOrders(account.category)) ...[
                     const SizedBox(height: 12),
                     InkWell(
                       borderRadius: BorderRadius.circular(16),
@@ -650,7 +635,8 @@ class _VendorDetailBodyState extends ConsumerState<_VendorDetailBody>
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      context.l10n.storefrontNoProductsYet,
+                      takesPhotoOrders(account.category) ? context.l10n.storefrontPhotoOnly : context.l10n.storefrontNoProductsYet,
+                      textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   ],

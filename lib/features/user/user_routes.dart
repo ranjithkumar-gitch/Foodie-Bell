@@ -20,7 +20,6 @@ import 'orders/order_history_screen.dart';
 import 'orders/user_order_chat_screen.dart';
 import 'profile/profile_screen.dart';
 import 'profile/user_profile_edit_screen.dart';
-import 'referral/referral_screen.dart';
 import 'reviews/rate_review_screen.dart';
 import 'reviews/vendor_public_reviews_screen.dart';
 import 'search/search_screen.dart';
@@ -190,11 +189,6 @@ List<RouteBase> get userRoutes => [
     name: 'userTicketChat',
     builder: (context, state) =>
         UserTicketChatScreen(ticketId: state.pathParameters['id']!),
-  ),
-  GoRoute(
-    path: '/user/referral',
-    name: 'userReferral',
-    builder: (context, state) => const ReferralScreen(),
   ),
   GoRoute(
     path: '/user/rate/:orderId',

@@ -24,6 +24,7 @@ import '../../../shared/widgets/driver_live_map.dart';
 import '../../../shared/widgets/notification_count_badge.dart';
 import '../driver_location_tracker.dart';
 import '../driver_session.dart';
+import '../live_sharing_consent.dart';
 
 /// What a Driver earns for [order]: the whole delivery fee, worked out by
 /// distance when the order was placed (older orders: the flat payout then).
@@ -294,6 +295,8 @@ class _DriverHomeScreenState extends ConsumerState<DriverHomeScreen> {
             ),
             const SizedBox(height: 18),
             _DutyCard(online: _online, busy: _switching, onChanged: _toggleOnline),
+            const SizedBox(height: 12),
+            const LiveSharingCard(),
             const SizedBox(height: 14),
             _EarningsCard(
               todayEarnings: todaysFigures.earnings,

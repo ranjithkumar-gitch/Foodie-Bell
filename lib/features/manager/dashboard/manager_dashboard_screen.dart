@@ -6,6 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../data/models/account.dart';
 import '../../../data/providers/firestore_drivers_provider.dart';
 import '../../../data/providers/earnings_provider.dart';
+import '../../../data/providers/firestore_managers_provider.dart';
 import '../../../data/providers/firestore_orders_provider.dart';
 import '../../../data/providers/firestore_vendors_provider.dart';
 import '../../../data/providers/settlement_provider.dart';
@@ -74,6 +75,8 @@ class ManagerDashboardScreen extends ConsumerWidget {
           const SizedBox(height: 4),
           Text('Manager code: ${managerAccount.managerCode ?? '—'}', style: TextStyle(color: palette.textSecondary, fontWeight: FontWeight.w600)),
           const SizedBox(height: 20),
+          ManagerOrdersSwitch(managerId: managerAccount.id),
+          const SizedBox(height: 20),
           GridView.count(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -98,6 +101,74 @@ class ManagerDashboardScreen extends ConsumerWidget {
           Text('Quick actions', style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 14),
           _QuickActionsGrid(),
+        ],
+      ),
+    );
+  }
+}
+
+/// Orders on / off for every shop of this Manager (2026-12-03). One tap;
+/// nothing is asked, because it can be turned straight back on.
+class ManagerOrdersSwitch extends ConsumerStatefulWidget {
+  const ManagerOrdersSwitch({super.key, required this.managerId, this.save = setManagerOrdersPaused});
+  final String managerId;
+
+  /// For tests.
+  final Future<void> Function(String managerId, bool paused) save;
+
+  @override
+  ConsumerState<ManagerOrdersSwitch> createState() => _ManagerOrdersSwitchState();
+}
+
+class _ManagerOrdersSwitchState extends ConsumerState<ManagerOrdersSwitch> {
+  bool _saving = false;
+
+  Future<void> _set(bool paused) async {
+    setState(() => _saving = true);
+    try {
+      await widget.save(widget.managerId, paused);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Couldn’t change this. Check your internet and try again.')));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.colors;
+    if (widget.managerId.isEmpty) return const SizedBox.shrink();
+    final value = ref.watch(myOrdersPausedProvider(widget.managerId));
+    // Until it has loaded, don't show a state that may be wrong.
+    final paused = value.valueOrNull;
+    if (paused == null) return const SizedBox.shrink();
+    final color = paused ? palette.error : palette.success;
+    return Container(
+      key: const Key('managerOrdersSwitch'),
+      padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  paused ? 'Orders are OFF' : 'Orders are ON',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: color),
+                ),
+                Text(
+                  paused ? 'None of your shops can get new orders.' : 'Turn off to stop new orders for all your shops.',
+                  style: TextStyle(color: palette.textSecondary, fontSize: 13),
+                ),
+              ],
+            ),
+          ),
+          Switch(value: !paused, onChanged: _saving ? null : (on) => _set(!on)),
         ],
       ),
     );

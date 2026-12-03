@@ -8,15 +8,16 @@ import 'package:geolocator/geolocator.dart';
 import '../../core/session/session_controller.dart';
 import '../../data/models/account.dart';
 import '../../data/models/order.dart';
-import '../../data/providers/firestore_drivers_provider.dart';
 import '../../data/providers/firestore_orders_provider.dart';
+import 'live_sharing_consent.dart';
 
 /// Back on 2026-12-02 (owner decision), **while the app is open only**:
 /// [backgroundReporting] is off, so no location foreground service runs and
 /// no background-location permission is needed (both were removed from the
 /// Android manifest on 2026-11-20; Play requires a declaration for them).
-/// It was parked 2026-11-17 for cost: each Driver-record write runs a Cloud
-/// Function (QuickyAdmin `FUNCTIONS_COST_AUDIT_2026-11-17.md`).
+/// Runs only during a delivery and only once the Driver has agreed
+/// (`live_sharing_consent.dart`). Parked 2026-11-17 for cost (each write to
+/// the Driver's record ran a Cloud Function); those writes are gone.
 ///
 /// Reports the signed-in Driver's GPS position to their own Firestore doc
 /// (`updateDriverLocation`) — once as soon as a Driver session starts (a
@@ -47,9 +48,14 @@ class DriverLocationTracker {
     LocationWriter? writeOrder,
     DateTime Function()? now,
     this.backgroundReporting = kDriverBackgroundReporting,
-  })  : _writeDriver = writeDriver ?? updateDriverLocation,
+  })  : _writeDriver = writeDriver ?? _noDriverWrite,
         _writeOrder = writeOrder ?? updateOrderDriverLocation,
         _now = now ?? DateTime.now;
+
+  /// The app never writes the position onto the Driver's own record: each
+  /// such write ran a Cloud Function, and would be readable outside the
+  /// delivery. Customers follow `order_tracking` instead.
+  static Future<void> _noDriverWrite(String id, {required double latitude, required double longitude}) async {}
 
   final LocationWriter _writeDriver;
   final LocationWriter _writeOrder;
@@ -115,6 +121,19 @@ class DriverLocationTracker {
     final driverId = _driverId;
     if (driverId == null || _subscription != null || _starting) return;
     await _begin(driverId, prompt: false);
+  }
+
+  /// The app left the screen: stop reading GPS (unless background reporting
+  /// is on). [retryIfIdle] starts again when it's back.
+  Future<void> pause() async {
+    if (backgroundReporting) return;
+    _generation++;
+    _starting = false;
+    _heartbeat?.cancel();
+    _heartbeat = null;
+    final previous = _subscription;
+    _subscription = null;
+    await previous?.cancel();
   }
 
   /// Switches background reporting on while the Driver has a delivery in
@@ -293,7 +312,7 @@ class DriverLocationTracker {
 
 final driverLocationTrackerProvider = Provider<DriverLocationTracker>((ref) {
   final tracker = DriverLocationTracker();
-  final lifecycle = AppLifecycleListener(onResume: tracker.retryIfIdle);
+  final lifecycle = AppLifecycleListener(onResume: tracker.retryIfIdle, onHide: tracker.pause);
   ref.onDispose(lifecycle.dispose);
   ref.onDispose(tracker.stop);
   return tracker;
@@ -359,12 +378,19 @@ final trackedActiveOrderIdsProvider = Provider<Set<String>>((ref) {
 /// switches [DriverLocationTracker] into background mode.
 final _trackedDriverOnDeliveryProvider = Provider<bool>((ref) => ref.watch(trackedActiveOrderIdsProvider).isNotEmpty);
 
-/// Starts/stops [DriverLocationTracker] as a Driver session begins and ends,
+/// Who to report for right now: the signed-in Driver, only with a delivery
+/// in progress and their agreement. Null otherwise.
+final reportingDriverIdProvider = Provider<String?>((ref) {
+  if (ref.watch(liveSharingConsentProvider) != true) return null;
+  return ref.watch(_trackedDriverOnDeliveryProvider) ? ref.watch(trackedDriverIdProvider) : null;
+});
+
+/// Starts/stops [DriverLocationTracker] as deliveries begin and end,
 /// and flips its background mode as deliveries start and finish — called
 /// from `QuickyApp.build`, same pattern as `fcm_topics.dart`'s `listenFor...`
 /// helpers.
 void listenForDriverLocationTracking(WidgetRef ref) {
-  ref.listen<String?>(trackedDriverIdProvider, (previous, next) {
+  ref.listen<String?>(reportingDriverIdProvider, (previous, next) {
     if (previous == next) return;
     final tracker = ref.read(driverLocationTrackerProvider);
     if (next == null) {

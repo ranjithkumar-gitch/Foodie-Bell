@@ -63,7 +63,6 @@ class DriverProfileScreen extends ConsumerWidget {
           const SizedBox(height: 20),
           _MenuTile(icon: Icons.description_outlined, label: 'My Documents', onTap: () => context.push('/driver/profile/documents')),
           _MenuTile(icon: Icons.reviews_outlined, label: 'My Ratings', onTap: () => context.push('/driver/reviews')),
-          _MenuTile(icon: Icons.event_available_rounded, label: 'Availability & Shift Preferences', onTap: () => context.push('/driver/availability')),
           _MenuTile(icon: Icons.notifications_none_rounded, label: 'Notifications', onTap: () => context.push('/driver/notifications')),
           _MenuTile(icon: Icons.receipt_long_rounded, label: 'Order History', onTap: () => context.go('/driver/history')),
           _MenuTile(icon: Icons.account_balance_wallet_outlined, label: 'Settlements', onTap: () => context.push('/driver/settlement-payments')),

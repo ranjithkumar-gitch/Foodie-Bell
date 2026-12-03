@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/session/session_controller.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../data/models/list_order_request.dart';
 import '../../../data/models/order.dart';
@@ -37,7 +38,10 @@ import '../../../shared/widgets/busy_overlay.dart';
 /// Kept deliberately plain for small-town shop owners: white cards, large
 /// text, colour only where it carries meaning (new order, cancelled).
 class VendorOrderQueueScreen extends ConsumerStatefulWidget {
-  const VendorOrderQueueScreen({super.key});
+  const VendorOrderQueueScreen({super.key, this.showPhotoOrders = false});
+
+  /// Opened from a photo-order alert: start on that tab.
+  final bool showPhotoOrders;
 
   @override
   ConsumerState<VendorOrderQueueScreen> createState() =>
@@ -46,7 +50,19 @@ class VendorOrderQueueScreen extends ConsumerStatefulWidget {
 
 class _VendorOrderQueueScreenState extends ConsumerState<VendorOrderQueueScreen>
     with SingleTickerProviderStateMixin {
-  late final _tabController = TabController(length: 3, vsync: this);
+  /// Food shops take no photo orders, so they have no such tab.
+  late final bool _photoOrders = takesPhotoOrders(ref.read(sessionControllerProvider).account?.category);
+  late final _tabController = TabController(
+    length: _photoOrders ? 3 : 2,
+    vsync: this,
+    initialIndex: _photoOrders && widget.showPhotoOrders ? 2 : 0,
+  );
+
+  @override
+  void didUpdateWidget(VendorOrderQueueScreen old) {
+    super.didUpdateWidget(old);
+    if (_photoOrders && widget.showPhotoOrders && !old.showPhotoOrders) _tabController.index = 2;
+  }
 
   @override
   void dispose() {
@@ -94,7 +110,7 @@ class _VendorOrderQueueScreenState extends ConsumerState<VendorOrderQueueScreen>
           tabs: [
             Tab(text: activeCount > 0 ? 'Active ($activeCount)' : 'Active'),
             const Tab(text: 'History'),
-            Tab(
+            if (_photoOrders) Tab(
               text: listRequestPendingCount > 0
                   ? 'Photo orders ($listRequestPendingCount)'
                   : 'Photo orders',
@@ -177,7 +193,7 @@ class _VendorOrderQueueScreenState extends ConsumerState<VendorOrderQueueScreen>
                     );
             },
           ),
-          listRequestsAsync.when(
+          if (_photoOrders) listRequestsAsync.when(
             loading: () => const Center(child: CircularProgressIndicator()),
             error: (e, st) => Center(
               child: Text(

@@ -505,6 +505,8 @@ class _OrdersPausedBanner extends ConsumerWidget {
       body = context.l10n.vendorNoManagerBody;
     } else if (managerStatus != null && managerStatus.hasValue && managerStatus.value != 'active') {
       body = context.l10n.vendorManagerInactiveBody;
+    } else if (ref.watch(managerOrdersPausedProvider(managerId)).valueOrNull == true) {
+      body = context.l10n.vendorManagerPausedBody;
     } else {
       body = null;
     }

@@ -210,10 +210,12 @@ class AppLocalizationsTe extends AppLocalizations {
   String get checkoutPaymentMethod => 'చెల్లింపు విధానం';
 
   @override
-  String get paymentCod => 'డెలివరీ సమయంలో నగదు చెల్లింపు';
+  String get checkoutUpiHow =>
+      'ఆర్డర్ చేసిన తర్వాత మీ UPI యాప్ నుండి నేరుగా షాపుకు చెల్లించండి. డబ్బు అందిన తర్వాత షాపు నిర్ధారిస్తుంది.';
 
   @override
-  String get paymentCodSubtitle => 'మీ ఆర్డర్ వచ్చినప్పుడు చెల్లించండి';
+  String get checkoutShopNoUpi =>
+      'ఈ షాపు ఇంకా UPI అంగీకరించడం లేదు, కాబట్టి ప్రస్తుతం ఆర్డర్లు తీసుకోలేదు.';
 
   @override
   String get paymentUpi => 'UPI';
@@ -345,21 +347,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get searchVendorsHeading => 'విక్రేతలు';
 
   @override
-  String get searchFallbackBiryani => 'బిర్యానీ';
-
-  @override
-  String get searchFallbackBurgers => 'బర్గర్లు';
-
-  @override
-  String get searchFallbackVitaminC => 'విటమిన్ సి';
-
-  @override
-  String get searchFallbackFreshVegetables => 'తాజా కూరగాయలు';
-
-  @override
-  String get searchFallbackMilkshake => 'మిల్క్‌షేక్';
-
-  @override
   String get errorPhoneDialer => 'ఫోన్ డయలర్‌ను తెరవలేకపోయాము.';
 
   @override
@@ -459,6 +446,10 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get storefrontCategoryUnavailable =>
       'ఈ దుకాణం విభాగం ప్రస్తుతం మీ ప్రాంతంలో అందుబాటులో లేదు, కాబట్టి ఇక్కడ ఆర్డర్‌లు తీసుకోలేదు.';
+
+  @override
+  String get storefrontPhotoOnly =>
+      'ఈ షాపు ఫోటో ఆర్డర్లు తీసుకుంటుంది. మీకు కావలసిన వాటి ఫోటో పంపండి, షాపు ధర పంపుతుంది.';
 
   @override
   String get storefrontNoProductsYet => 'ఇంకా ఉత్పత్తులు లేవు';
@@ -871,7 +862,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get helpFaq4A =>
-      'చెక్అవుట్ వద్ద UPI, క్రెడిట్/డెబిట్ కార్డులు, యాప్‌లోని వాలెట్ మరియు డెలివరీ సమయంలో నగదు చెల్లింపు అన్నీ మద్దతు ఇవ్వబడతాయి.';
+      'UPI. ఆర్డర్ చేసిన తర్వాత ఏదైనా UPI యాప్ నుండి నేరుగా షాపుకు చెల్లించండి; డబ్బు అందిన తర్వాత షాపు నిర్ధారిస్తుంది.';
 
   @override
   String get helpFaq5Q => 'ఆర్డర్ గురించి ఫిర్యాదును ఎలా చేయాలి?';
@@ -905,38 +896,6 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get helpNoManagerForTerritory =>
       'మీ ప్రాంతానికి ఇంకా మేనేజర్ అందుబాటులో లేరు. దయచేసి తర్వాత మళ్ళీ ప్రయత్నించండి.';
-
-  @override
-  String get referralScreenTitle => 'రెఫర్ చేసి సంపాదించండి';
-
-  @override
-  String get referralGiveGetTitle => '₹100 ఇవ్వండి, ₹100 పొందండి';
-
-  @override
-  String get referralGiveGetSubtitle =>
-      'మీ కోడ్‌ను స్నేహితులతో పంచుకోండి. వారు తమ మొదటి ఆర్డర్ చేసినప్పుడు, మీరిద్దరూ మీ వాలెట్‌లో ₹100 పొందుతారు.';
-
-  @override
-  String get referralYourCodeLabel => 'మీ రెఫరల్ కోడ్';
-
-  @override
-  String get referralCodeCopiedSnack => 'రెఫరల్ కోడ్ కాపీ చేయబడింది';
-
-  @override
-  String get referralCopyCodeButton => 'కోడ్‌ను కాపీ చేయండి';
-
-  @override
-  String get referralSharedDemoSnack =>
-      'షేర్ చేయబడింది! (డెమో — నిజమైన షేర్ షీట్ లేదు)';
-
-  @override
-  String get referralInviteFriendsButton => 'స్నేహితులను ఆహ్వానించండి';
-
-  @override
-  String get referralFriendsInvitedLabel => 'ఆహ్వానించిన స్నేహితులు';
-
-  @override
-  String get referralTotalEarnedLabel => 'మొత్తం సంపాదన';
 
   @override
   String get walletScreenTitle => 'వాలెట్ & రీఫండ్‌లు';
@@ -1222,6 +1181,10 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get vendorNoManagerBody =>
       'మీ షాప్‌కు ఇంకా మేనేజర్‌ను కేటాయించలేదు. QuickMandi త్వరలో కేటాయిస్తుంది; అప్పటి వరకు కొత్త ఆర్డర్లు నిలిపివేయబడతాయి.';
+
+  @override
+  String get vendorManagerPausedBody =>
+      'మీ మేనేజర్ ప్రస్తుతానికి ఆర్డర్లను ఆపివేశారు. వారు మళ్ళీ ఆన్ చేసినప్పుడు మీకు ఆర్డర్లు వస్తాయి. మీ దగ్గర ఉన్న ఆర్డర్లను పూర్తి చేయవచ్చు.';
 
   @override
   String get vendorManagerInactiveBody =>

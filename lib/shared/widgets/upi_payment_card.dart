@@ -105,7 +105,7 @@ class _UpiPaymentCardState extends State<UpiPaymentCard> {
   }
 
   Future<void> _cancel() async {
-    final reason = await _askText(context, title: 'Cancel this order?', hint: 'Reason (optional)', optional: true);
+    final reason = await _askText(context, title: 'Cancel this order?', hint: 'Reason (optional)', optional: true, confirm: 'Cancel order');
     if (reason == null) return;
     await _run(() => customerCancelOrder(order.id, reason.isEmpty ? 'Cancelled by customer' : reason));
   }
@@ -190,7 +190,7 @@ class _UpiPaymentCardState extends State<UpiPaymentCard> {
 }
 
 /// Asks for a line of text; null if dismissed. [optional] allows empty.
-Future<String?> _askText(BuildContext context, {required String title, required String hint, bool optional = false}) {
+Future<String?> _askText(BuildContext context, {required String title, required String hint, bool optional = false, String confirm = 'Send'}) {
   final controller = TextEditingController();
   return showDialog<String>(
     context: context,
@@ -205,7 +205,7 @@ Future<String?> _askText(BuildContext context, {required String title, required 
             if (text.isEmpty && !optional) return;
             Navigator.pop(dialogContext, text);
           },
-          child: const Text('Send'),
+          child: Text(confirm),
         ),
       ],
     ),

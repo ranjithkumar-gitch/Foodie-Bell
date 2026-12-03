@@ -1,3 +1,9 @@
+/// Whether a shop in [category] (an id or a display name) takes photo orders:
+/// Pharmacy, Kirana/Grocery and Vegetables & Fruits. Never Food (2026-12-03).
+/// `firestore.rules` (`takesPhotoOrders`) enforces the same list.
+bool takesPhotoOrders(String? category) =>
+    RegExp('pharmacy|kirana|grocery|vegetable|fruit').hasMatch((category ?? '').toLowerCase());
+
 /// Status machine for an "Order via Photo" request (Pharmacy/Kirana/
 /// Vegetables vendors only): a User photographs the items they want, the
 /// vendor quotes a price, the User pays in-app, and the vendor confirms

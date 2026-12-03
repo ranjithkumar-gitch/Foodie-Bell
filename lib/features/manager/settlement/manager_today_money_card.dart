@@ -10,39 +10,45 @@ String _rupees(int paise) => AppFormat.currency(paise / 100);
 
 String _orders(int n) => n == 1 ? '1 order' : '$n orders';
 
-/// An overpaid line, in words (2026-11-20).
-String overpaidText(ManagerMoneyLine l, String name) => l.collect
-    ? 'Received ${_rupees(l.overpaidPaise)} too much — you owe it back to $name'
-    : l.party == 'quicky'
-    ? 'Paid ${_rupees(l.overpaidPaise)} too much — QuickMandi owes you (ask QuickMandi to undo the extra payment)'
-    : 'Paid ${_rupees(l.overpaidPaise)} too much — $name owes you';
+String _kindText(ManagerMoneyLine l) => switch (l.kind) {
+  MoneyLineKind.codCash => l.dayFeePaise == 0
+      ? 'COD cash'
+      : l.assessedPaise <= l.dayFeePaise
+      ? 'day fee'
+      : 'COD cash + day fee',
+  MoneyLineKind.deliveryFees => 'delivery fees',
+  MoneyLineKind.shopPayout => 'COD orders',
+  MoneyLineKind.shopUpiDues => 'commission + delivery',
+  MoneyLineKind.quicky => 'QuickMandi’s share',
+  MoneyLineKind.other => 'order money',
+};
 
-/// What a Manager line is, in words: "₹350 COD cash · 2 orders".
-String managerLineText(ManagerMoneyLine l, int amountPaise) {
-  final amount = _rupees(amountPaise);
-  final what = switch (l.kind) {
-    MoneyLineKind.codCash => l.dayFeePaise > 0 ? '$amount COD cash + day fee (${_rupees(l.dayFeePaise)})' : '$amount COD cash',
-    MoneyLineKind.deliveryFees => '$amount delivery fees',
-    MoneyLineKind.shopPayout => '$amount for COD orders',
-    MoneyLineKind.shopUpiDues => '$amount commission + delivery (UPI orders)',
-    MoneyLineKind.quicky => '$amount QuickMandi’s share (commission, platform & day fees)',
-    MoneyLineKind.other => '$amount order money',
-  };
-  final parts = [
-    what,
-    if (l.orders > 0 && l.kind != MoneyLineKind.quicky) _orders(l.orders),
-    if (l.openingPaise > 0) 'incl. ${_rupees(l.openingPaise)} from earlier days',
-  ];
-  return parts.join(' · ');
+/// The one sentence on a person's row: "Pays you ₹155" / "You pay ₹80".
+String managerNetTitle(ManagerPartyNet n, int paise) {
+  if (n.party == 'quicky') return paise > 0 ? 'QuickMandi owes you ${_rupees(paise)}' : 'You pay ${_rupees(-paise)}';
+  return paise > 0 ? 'Pays you ${_rupees(paise)}' : 'You pay ${_rupees(-paise)}';
 }
 
-/// The top of the Manager's daily settlement: one line per person and
-/// direction, one button each, amounts filled in from the server's
-/// statement. Collect (Drivers' COD cash, shops' UPI dues) and Pay
-/// (Drivers' delivery fees, shops' COD payouts, QuickMandi). Since
-/// 2026-11-20 the Manager's "Received" / "Paid" marks it settled at once;
-/// the other side has 24 hours to report a problem. Money with QuickMandi
-/// is marked settled by QuickMandi, and the Manager can report it.
+/// Where the amount comes from: today's parts, then what earlier days left.
+String managerNetDetail(ManagerPartyNet n) {
+  final parts = <String>[
+    for (final l in n.lines)
+      if (l.assessedPaise > 0)
+        '${n.lines.where((x) => x.assessedPaise > 0).length > 1 && l != n.lines.first ? (l.collect == n.lines.first.collect ? '+ ' : '− ') : ''}'
+            '${_rupees(l.assessedPaise)} ${_kindText(l)}',
+  ];
+  final orders = n.lines.fold(0, (a, l) => l.orders > a ? l.orders : a);
+  return [
+    parts.join(' '),
+    if (orders > 0 && n.party != 'quicky') _orders(orders),
+    if (n.openingPaise != 0) '${_rupees(n.openingPaise.abs())} ${n.openingPaise > 0 ? 'owed to you' : 'owed by you'} from earlier days',
+  ].where((p) => p.isNotEmpty).join(' · ');
+}
+
+/// The Manager's daily settlement (simplified 2026-12-03): one row per
+/// person with the one amount to settle and one button. "Received" / "Paid"
+/// counts at once; the other side has 24 hours to report a problem. Money
+/// with QuickMandi is marked settled by QuickMandi.
 class ManagerTodayMoneyCard extends StatelessWidget {
   const ManagerTodayMoneyCard({
     super.key,
@@ -65,8 +71,8 @@ class ManagerTodayMoneyCard extends StatelessWidget {
   final List<SettlementTransfer> transfers;
   final String Function(PartyKey) partyName;
 
-  /// Record a payment for [line] (Received / Paid), pre-filled with [amountPaise].
-  final void Function(ManagerMoneyLine line, int amountPaise) onRecord;
+  /// Settle with [party]: positive [netPaise] was received, negative is paid.
+  final void Function(PartyKey party, int netPaise) onRecord;
 
   /// Confirm or reject a payment the other side recorded.
   final void Function(SettlementTransfer transfer, bool confirm) onAnswer;
@@ -74,13 +80,9 @@ class ManagerTodayMoneyCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.colors;
-    final lines = managerMoneyLines(statement, managerKey, transfers: transfers);
+    final nets = managerPartyNets(statement, managerKey, transfers: transfers);
     final known = statementPaymentIds(statement);
-    final done = lines.where((l) => l.state(known) == MoneyLineState.done && !l.isOverpaid).length;
-    final overpaid = lines.where((l) => l.isOverpaid).toList();
-    final waiting = lines.where((l) => l.state(known) == MoneyLineState.waiting).length;
-    final collect = lines.where((l) => l.collect).toList();
-    final pay = lines.where((l) => !l.collect).toList();
+    final done = nets.where((n) => n.state(known) == MoneyLineState.done).length;
     final settled = statement.status == SettlementStatus.completed;
 
     return Container(
@@ -103,47 +105,21 @@ class ManagerTodayMoneyCard extends StatelessWidget {
                   key: const Key('daySettled'),
                   style: TextStyle(color: palette.success, fontWeight: FontWeight.w800),
                 )
-              else if (lines.isNotEmpty)
+              else if (nets.isNotEmpty)
                 Text(
-                  '$done of ${lines.length} done',
+                  '$done of ${nets.length} done',
                   key: const Key('dayProgress'),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
             ],
           ),
-          if (lines.isEmpty) ...[
+          if (nets.isEmpty) ...[
             const SizedBox(height: 8),
             Text(settled ? 'Nothing to settle for this day.' : 'No order money for this day yet.', style: TextStyle(color: palette.textSecondary)),
           ],
-          if (collect.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _GroupTitle('COLLECT', palette.textSecondary),
-            for (final l in collect)
-              _LineTile(line: l, known: known, managerKey: managerKey, partyName: partyName, onRecord: onRecord, onAnswer: onAnswer, readOnly: readOnly),
-          ],
-          if (pay.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _GroupTitle('PAY', palette.textSecondary),
-            for (final l in pay)
-              _LineTile(line: l, known: known, managerKey: managerKey, partyName: partyName, onRecord: onRecord, onAnswer: onAnswer, readOnly: readOnly),
-          ],
-          if (waiting > 0) ...[
-            const SizedBox(height: 10),
-            Text(
-              'Waiting for the other side to confirm: $waiting',
-              key: const Key('waitingCount'),
-              style: TextStyle(color: palette.warning, fontWeight: FontWeight.w700),
-            ),
-          ],
-          if (overpaid.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(
-              'Paid more than was owed on ${overpaid.length == 1 ? '1 line' : '${overpaid.length} lines'} — the day settles once that is put right.',
-              key: const Key('overpaidNote'),
-              style: TextStyle(color: palette.warning, fontWeight: FontWeight.w700, fontSize: 12.5),
-            ),
-          ],
-          if (!settled && lines.isNotEmpty && done == lines.length) ...[
+          for (final n in nets)
+            _NetTile(net: n, known: known, managerKey: managerKey, partyName: partyName, onRecord: onRecord, onAnswer: onAnswer, readOnly: readOnly),
+          if (!settled && nets.isNotEmpty && done == nets.length) ...[
             const SizedBox(height: 10),
             Text(
               'Order money is done. Anything still open is below (cancellations, refunds or problems).',
@@ -159,20 +135,9 @@ class ManagerTodayMoneyCard extends StatelessWidget {
 /// The theme's buttons are full width (56 high); these sit in a row.
 final _compact = ElevatedButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 16));
 
-class _GroupTitle extends StatelessWidget {
-  const _GroupTitle(this.text, this.color);
-  final String text;
-  final Color color;
-  @override
-  Widget build(BuildContext context) => Text(
-    text,
-    style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12, letterSpacing: 1.1),
-  );
-}
-
-class _LineTile extends StatelessWidget {
-  const _LineTile({
-    required this.line,
+class _NetTile extends StatelessWidget {
+  const _NetTile({
+    required this.net,
     required this.known,
     required this.managerKey,
     required this.partyName,
@@ -181,90 +146,88 @@ class _LineTile extends StatelessWidget {
     this.readOnly = false,
   });
   final bool readOnly;
-  final ManagerMoneyLine line;
+  final ManagerPartyNet net;
   final Set<String> known;
   final PartyKey managerKey;
   final String Function(PartyKey) partyName;
-  final void Function(ManagerMoneyLine line, int amountPaise) onRecord;
+  final void Function(PartyKey party, int netPaise) onRecord;
   final void Function(SettlementTransfer transfer, bool confirm) onAnswer;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.colors;
-    final state = line.state(known);
-    final toRecord = line.toRecordPaise(known);
-    final name = partyName(line.party);
+    final state = net.state(known);
+    final left = net.leftPaise(known);
+    final toRecord = net.toRecordPaise(known);
+    final name = partyName(net.party);
     final theirs = [
-      for (final t in line.pending)
+      for (final t in net.pending)
         if (t.counterparty == managerKey) t,
     ];
     final mine = [
-      for (final t in line.pending)
+      for (final t in net.pending)
         if (t.counterparty != managerKey) t,
     ];
-    final key = '${line.collect ? 'collect' : 'pay'}:${line.party}';
-    final withQuicky = line.party == 'quicky';
+    final withQuicky = net.party == 'quicky';
     // Settled payments still open to a report, or with a report going.
     final settled = [
-      for (final t in line.transfers)
+      for (final t in net.transfers)
         if (t.status == 'voided' || (t.status == 'confirmed' && (t.report != null || (t.reportUntil != null && DateTime.now().isBefore(t.reportUntil!))))) t,
     ];
+    final detail = managerNetDetail(net);
 
     return Padding(
-      key: ValueKey(key),
-      padding: const EdgeInsets.only(top: 8),
+      key: ValueKey('net:${net.party}'),
+      padding: const EdgeInsets.only(top: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Icon(
-                line.isOverpaid
-                    ? Icons.error_outline_rounded
-                    : switch (state) {
-                        MoneyLineState.done => Icons.check_circle_rounded,
-                        MoneyLineState.waiting => Icons.hourglass_top_rounded,
-                        MoneyLineState.open => Icons.radio_button_unchecked_rounded,
-                      },
+                switch (state) {
+                  MoneyLineState.done => Icons.check_circle_rounded,
+                  MoneyLineState.waiting => Icons.hourglass_top_rounded,
+                  MoneyLineState.open => left > 0 ? Icons.south_west_rounded : Icons.north_east_rounded,
+                },
                 size: 20,
-                color: line.isOverpaid
-                    ? palette.warning
-                    : switch (state) {
-                        MoneyLineState.done => palette.success,
-                        MoneyLineState.waiting => palette.warning,
-                        MoneyLineState.open => palette.textMuted,
-                      },
+                color: switch (state) {
+                  MoneyLineState.done => palette.success,
+                  MoneyLineState.waiting => palette.warning,
+                  MoneyLineState.open => left > 0 ? palette.success : palette.error,
+                },
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(name, style: TextStyle(color: palette.textSecondary, fontSize: 13)),
                     Text(
-                      line.isOverpaid
-                          ? overpaidText(line, name)
-                          : state == MoneyLineState.done
-                          ? (line.settledTogether ? 'Settled together with their other line ✓' : 'Done ✓')
-                          : managerLineText(line, state == MoneyLineState.open ? toRecord : line.outstandingPaise),
-                      style: TextStyle(color: palette.textSecondary, fontSize: 13),
+                      state == MoneyLineState.done ? 'Settled ✓' : managerNetTitle(net, state == MoneyLineState.open ? toRecord : left),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                        color: state == MoneyLineState.done ? palette.success : palette.textPrimary,
+                      ),
                     ),
+                    if (state != MoneyLineState.done && detail.isNotEmpty) Text(detail, style: TextStyle(color: palette.textSecondary, fontSize: 12.5)),
                   ],
                 ),
               ),
               if (state == MoneyLineState.open && !withQuicky && !readOnly)
                 ElevatedButton(
-                  key: ValueKey('record:$key'),
+                  key: ValueKey('record:${net.party}'),
                   style: _compact,
-                  onPressed: () => onRecord(line, toRecord),
-                  child: Text(line.collect ? 'Received' : 'Paid'),
+                  onPressed: () => onRecord(net.party, toRecord),
+                  child: Text(toRecord > 0 ? 'Received' : 'Paid'),
                 ),
             ],
           ),
           if (withQuicky && state == MoneyLineState.open && !readOnly)
             Padding(
               padding: const EdgeInsets.only(left: 30, top: 2),
-              child: Text('QuickMandi marks this settled when it gets the money.', style: TextStyle(color: palette.textSecondary, fontSize: 12.5)),
+              child: Text('QuickMandi marks this settled.', style: TextStyle(color: palette.textSecondary, fontSize: 12.5)),
             ),
           for (final t in settled)
             Padding(
@@ -292,7 +255,7 @@ class _LineTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '${line.collect ? 'They say they paid you' : 'They say you paid them'} ${_rupees(t.amountPaise)}'
+                    '${t.from == net.party ? 'They say they paid you' : 'They say you paid them'} ${_rupees(t.amountPaise)}'
                     '${t.method == 'upi' ? ' by UPI ${t.reference ?? ''}' : ' in cash'}',
                     style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                   ),
@@ -306,7 +269,7 @@ class _LineTile extends StatelessWidget {
                 ],
               ),
             ),
-          if (line.disputed.isNotEmpty)
+          if (net.disputed.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(left: 30, top: 2),
               child: Text(

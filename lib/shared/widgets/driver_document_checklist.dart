@@ -231,7 +231,7 @@ class _ConsentCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          CheckboxListTile(
+          Material(type: MaterialType.transparency, child: CheckboxListTile(
             value: checked,
             onChanged: accepted ? null : (v) => onToggle?.call(),
             controlAffinity: ListTileControlAffinity.leading,
@@ -240,7 +240,7 @@ class _ConsentCard extends StatelessWidget {
               'I understand that driving involves inherent risks (road, traffic, weather) and I am taking up this work willingly, of my own free will and without any pressure.',
               style: TextStyle(fontSize: 12.5, color: palette.textSecondary),
             ),
-          ),
+          )),
           if (staged && !accepted)
             Padding(
               padding: const EdgeInsets.only(left: 16, right: 16, bottom: 10),

@@ -16,14 +16,16 @@ import '../session/session_controller.dart';
 /// A notification carries `orderId` and `type` (the order status it's
 /// about, `refund`, `offer` for a Driver's new-delivery ping, or `chat`).
 /// Null when there's nowhere more specific than the Notifications screen.
-String? notificationRoute(AppRole role, {String? orderId, String? type}) {
+String? notificationRoute(AppRole role, {String? orderId, String? type, String? requestId}) {
   final id = (orderId == null || orderId.isEmpty) ? null : orderId;
   switch (role) {
     case AppRole.user:
+      if (type == 'photoQuote' && requestId != null && requestId.isNotEmpty) return '/user/list-order/$requestId';
       if (id == null) return null;
       return type == 'chat' ? '/user/order/$id/chat' : '/user/order/$id';
     case AppRole.vendor:
       if (type == 'refund') return '/vendor/refunds';
+      if (type == 'photoRequest' || type == 'photoPaid') return '/vendor/orders?tab=photo';
       return id == null ? null : '/vendor/order/$id';
     case AppRole.driver:
       if (id == null) return type == 'offer' ? '/driver/home' : null;
@@ -47,11 +49,11 @@ String? notificationRoute(AppRole role, {String? orderId, String? type}) {
 /// of a page outside their shell — see the shell-branch navigation note
 /// in `app_router.dart`. Everything else [notificationRoute] returns is a
 /// full-screen page that's pushed, so Back returns to where the User was.
-const _shellRoutes = {'/driver/home', '/driver/history'};
+const _shellRoutes = {'/driver/home', '/driver/history', '/vendor/orders'};
 
 /// Opens [route] from anywhere: a tab is switched to, a page pushed.
 void openRoute(GoRouter router, String route) {
-  if (_shellRoutes.contains(route)) {
+  if (_shellRoutes.contains(Uri.parse(route).path)) {
     router.go(route);
   } else {
     router.push(route);
@@ -72,6 +74,7 @@ final pendingNotificationTap = ValueNotifier<Map<String, dynamic>?>(null);
 String notificationPayload(Map<String, dynamic> data) => jsonEncode({
   if (data['orderId'] != null) 'orderId': data['orderId'],
   if (data['type'] != null) 'type': data['type'],
+  if (data['requestId'] != null) 'requestId': data['requestId'],
 });
 
 /// Records a tapped local notification's [payload] (see [notificationPayload]).
@@ -123,7 +126,7 @@ void listenForNotificationTaps(WidgetRef ref) {
       return;
     }
     pendingNotificationTap.value = null;
-    final route = notificationRoute(role, orderId: data['orderId'] as String?, type: data['type'] as String?);
+    final route = notificationRoute(role, orderId: data['orderId'] as String?, type: data['type'] as String?, requestId: data['requestId'] as String?);
     if (route == null || route == path) return;
     // After this frame: a tap can arrive while the tree is building.
     Future.microtask(() => openRoute(router, route));
@@ -135,7 +138,7 @@ void listenForNotificationTaps(WidgetRef ref) {
 
 /// A Notifications screen row's tap: opens the notification's page, or
 /// null (row not tappable) when it has none.
-VoidCallback? notificationTap(BuildContext context, AppRole role, {String? orderId, String? type}) {
-  final route = notificationRoute(role, orderId: orderId, type: type);
+VoidCallback? notificationTap(BuildContext context, AppRole role, {String? orderId, String? type, String? requestId}) {
+  final route = notificationRoute(role, orderId: orderId, type: type, requestId: requestId);
   return route == null ? null : () => openRouteFrom(context, route);
 }

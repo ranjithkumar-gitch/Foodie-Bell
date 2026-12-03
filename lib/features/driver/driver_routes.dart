@@ -13,9 +13,7 @@ import 'orders/driver_navigate_customer_screen.dart';
 import 'orders/driver_navigate_vendor_screen.dart';
 import 'orders/driver_order_chat_screen.dart';
 import 'orders/driver_pickup_confirm_screen.dart';
-import 'profile/driver_availability_screen.dart';
 import 'profile/driver_documents_status_screen.dart';
-import 'profile/driver_profile_edit_screen.dart';
 import 'profile/driver_profile_screen.dart';
 import 'reviews/driver_reviews_screen.dart';
 import 'registration/driver_documents_screen.dart';
@@ -127,10 +125,8 @@ List<RouteBase> get driverRoutes => [
     ),
   ),
 
-  GoRoute(path: '/driver/profile/edit', name: 'driverProfileEdit', builder: (context, state) => const DriverProfileEditScreen()),
   GoRoute(path: '/driver/profile/documents', name: 'driverDocumentsStatus', builder: (context, state) => const DriverDocumentsStatusScreen()),
   GoRoute(path: '/driver/reviews', name: 'driverReviews', builder: (context, state) => const DriverReviewsScreen()),
-  GoRoute(path: '/driver/availability', name: 'driverAvailability', builder: (context, state) => const DriverAvailabilityScreen()),
   GoRoute(path: '/driver/notifications', name: 'driverNotifications', builder: (context, state) => const DriverNotificationsScreen()),
   GoRoute(path: '/driver/help', name: 'driverHelp', builder: (context, state) => const DriverSupportScreen()),
   GoRoute(path: '/driver/settlement-payments', name: 'driverSettlementPayments', builder: (context, state) => const SettlementPaymentsScreen()),

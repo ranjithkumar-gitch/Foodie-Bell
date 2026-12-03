@@ -51,7 +51,14 @@ void hydrateSelectedTerritoryFromCache(WidgetRef ref) {
   ref.listen(firestoreTerritoriesProvider, (previous, next) {
     final territories = next.valueOrNull;
     if (territories == null) return;
-    if (ref.read(selectedTerritoryProvider) != null) return;
+    final selected = ref.read(selectedTerritoryProvider);
+    if (selected != null) {
+      // Keep the pick's own settings live (e.g. a category switched off).
+      for (final t in territories) {
+        if (t.id == selected.id) ref.read(selectedTerritoryProvider.notifier).state = t;
+      }
+      return;
+    }
     final cachedId = ref.read(cachedTerritoryIdProvider);
     if (cachedId == null) return;
     for (final t in territories) {

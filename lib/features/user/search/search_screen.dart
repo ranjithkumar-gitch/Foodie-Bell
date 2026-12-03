@@ -12,7 +12,6 @@ import '../../../data/providers/firestore_recent_searches_provider.dart';
 import '../../../data/providers/firestore_territories_provider.dart';
 import '../../../data/providers/firestore_vendors_provider.dart';
 import '../../../l10n/app_localizations_context.dart';
-import '../../../l10n/generated/app_localizations.dart';
 import '../../../shared/error_reporting.dart';
 import '../translation/translated_text.dart';
 import '../../../shared/widgets/app_network_image.dart';
@@ -38,8 +37,8 @@ import '../widgets/vendor_account_card.dart';
 /// restart instead of resetting to a hardcoded starter list every time this
 /// screen opens. "Trending" is the territory's most-ordered dishes this
 /// week (`trendingDishesProvider`, computed by the server from delivered
-/// orders — no customer reads anyone's orders), falling back to a small
-/// static list until there are any.
+/// orders — no customer reads anyone's orders). Each list shows only when it
+/// has something; a new customer in a new town sees an empty page.
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
 
@@ -52,17 +51,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   final _focusNode = FocusNode();
 
   List<String> _recent = [];
-
-  List<String> _fallbackTrending(AppLocalizations l10n) => [
-    l10n.searchFallbackBiryani,
-    l10n.searchFallbackBurgers,
-    l10n.searchFallbackVitaminC,
-    l10n.searchFallbackFreshVegetables,
-    l10n.searchFallbackMilkshake,
-  ];
-
-  List<String> _trendingTerms(List<String> dishes, AppLocalizations l10n) =>
-      dishes.isEmpty ? _fallbackTrending(l10n) : dishes.take(6).toList();
 
   String get _query => _controller.text.trim().toLowerCase();
 
@@ -139,7 +127,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Widget _buildSuggestions(BuildContext context) {
     final territoryId = ref.watch(browsingTerritoryIdProvider);
     final dishes = territoryId == null ? const <String>[] : ref.watch(trendingDishesProvider(territoryId)).valueOrNull ?? const <String>[];
-    final trending = _trendingTerms(dishes, context.l10n);
+    final trending = dishes.take(6).toList();
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
       children: [
@@ -159,13 +147,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           ),
           const SizedBox(height: 24),
         ],
-        Text(context.l10n.searchTrending, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [for (final term in trending) _SuggestionChip(label: term, icon: Icons.trending_up_rounded, onTap: () => _runSearch(term))],
-        ),
+        if (trending.isNotEmpty) ...[
+          Text(context.l10n.searchTrending, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [for (final term in trending) _SuggestionChip(label: term, icon: Icons.trending_up_rounded, onTap: () => _runSearch(term))],
+          ),
+        ],
       ],
     );
   }

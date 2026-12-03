@@ -17,6 +17,7 @@ class PersonalNotification {
     required this.body,
     this.orderId,
     this.type,
+    this.requestId,
     this.createdAt,
   });
 
@@ -35,6 +36,10 @@ class PersonalNotification {
   /// rather than a shared enum with the User app's own `OrderStatus`, since
   /// this is Cloud-Function-authored data crossing a language boundary.
   final String? type;
+
+  /// The photo order request this is about, for alerts that come before it
+  /// becomes an order.
+  final String? requestId;
 
   final DateTime? createdAt;
 }

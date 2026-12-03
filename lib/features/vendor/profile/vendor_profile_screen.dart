@@ -148,11 +148,6 @@ class VendorProfileScreen extends ConsumerWidget {
             onTap: () => context.push('/vendor/promotions'),
           ),
           _MenuTile(
-            icon: Icons.category_outlined,
-            label: 'Category Manager',
-            onTap: () => context.push('/vendor/catalogue/categories'),
-          ),
-          _MenuTile(
             icon: Icons.reviews_outlined,
             label: 'Reviews & Ratings',
             onTap: () => context.push('/vendor/reviews'),

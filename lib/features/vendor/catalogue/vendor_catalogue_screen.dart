@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_colors.dart';
+import '../../../data/models/list_order_request.dart';
 import '../../../data/models/product.dart';
 import '../../../data/models/vendor.dart';
 import '../../../data/providers/firestore_products_provider.dart';
@@ -31,7 +32,7 @@ class VendorCatalogueScreen extends ConsumerStatefulWidget {
       _VendorCatalogueScreenState();
 }
 
-enum _Tool { global, categories, bulkUpload }
+enum _Tool { global }
 
 class _VendorCatalogueScreenState extends ConsumerState<VendorCatalogueScreen> {
   final _searchController = TextEditingController();
@@ -49,18 +50,19 @@ class _VendorCatalogueScreenState extends ConsumerState<VendorCatalogueScreen> {
     final vendorId = ref.watch(currentVendorIdProvider);
     final category = ref.watch(currentVendorCategoryProvider);
     final productsAsync = ref.watch(vendorProductsProvider(vendorId));
+    // Kirana, vegetable and pharmacy shops sell by photo order: they can't add
+    // products, only manage any they already have (2026-12-03).
+    final canAdd = !takesPhotoOrders(category.name);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Products'),
         actions: [
-          PopupMenuButton<_Tool>(
+          if (canAdd) PopupMenuButton<_Tool>(
             tooltip: 'More options',
             icon: const Icon(Icons.more_vert_rounded),
             onSelected: (tool) => context.push(switch (tool) {
               _Tool.global => '/vendor/catalogue/global',
-              _Tool.categories => '/vendor/catalogue/categories',
-              _Tool.bulkUpload => '/vendor/catalogue/bulk-upload',
             }),
             itemBuilder: (context) => const [
               PopupMenuItem(
@@ -68,13 +70,6 @@ class _VendorCatalogueScreenState extends ConsumerState<VendorCatalogueScreen> {
                 child: _MenuText(
                   icon: Icons.library_add_outlined,
                   text: 'Add from Global Catalogue',
-                ),
-              ),
-              PopupMenuItem(
-                value: _Tool.categories,
-                child: _MenuText(
-                  icon: Icons.category_outlined,
-                  text: 'Manage categories',
                 ),
               ),
             ],
@@ -96,14 +91,17 @@ class _VendorCatalogueScreenState extends ConsumerState<VendorCatalogueScreen> {
                 Expanded(
                   child: EmptyState(
                     icon: category.icon,
-                    title: 'No products yet',
-                    subtitle:
-                        'Add your first ${category.label} product to start selling.',
-                    ctaLabel: 'Add Product',
-                    onCta: () => context.push('/vendor/catalogue/product/add'),
+                    title: canAdd ? 'No products yet' : 'You sell by photo orders',
+                    subtitle: canAdd
+                        ? 'Add your first ${category.label} product to start selling.'
+                        : 'Customers send a photo of what they want and you send a price. See Orders, then Photo orders.',
+                    ctaLabel: canAdd ? 'Add Product' : 'Photo orders',
+                    onCta: () => canAdd
+                        ? context.push('/vendor/catalogue/product/add')
+                        : context.go('/vendor/orders?tab=photo'),
                   ),
                 ),
-                const Padding(
+                if (canAdd) const Padding(
                   padding: EdgeInsets.fromLTRB(16, 0, 16, 24),
                   child: _GlobalCatalogueCard(),
                 ),
@@ -124,8 +122,7 @@ class _VendorCatalogueScreenState extends ConsumerState<VendorCatalogueScreen> {
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
             children: [
-              const _GlobalCatalogueCard(),
-              const SizedBox(height: 12),
+              if (canAdd) ...const [_GlobalCatalogueCard(), SizedBox(height: 12)],
               TextField(
                 controller: _searchController,
                 onChanged: (v) => setState(() => _query = v),
@@ -211,7 +208,7 @@ class _VendorCatalogueScreenState extends ConsumerState<VendorCatalogueScreen> {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: !canAdd ? null : FloatingActionButton.extended(
         onPressed: () => context.push('/vendor/catalogue/product/add'),
         icon: const Icon(Icons.add_rounded),
         label: const Text('Add Product'),

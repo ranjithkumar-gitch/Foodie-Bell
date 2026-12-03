@@ -142,6 +142,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
                       AppRole.user,
                       orderId: p.orderId,
                       type: p.type,
+                      requestId: p.requestId,
                     ),
                   ),
                 ...chatItems,
