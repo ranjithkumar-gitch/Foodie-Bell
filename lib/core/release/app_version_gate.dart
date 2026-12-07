@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../theme/brand_backdrop.dart';
 import 'app_build.dart';
+import 'play_update.dart';
 
 /// The minimum-supported-build policy, `app_config/app_version`, written
 /// only by the server (Super Admin callable `updateAppVersionPolicy`):
@@ -55,11 +56,17 @@ final appVersionPolicyProvider = StreamProvider<AppVersionPolicy>((ref) {
 /// Where "Update now" goes when the policy has no link for this platform.
 const playStoreUrl = 'https://play.google.com/store/apps/details?id=com.codeharbor.quickmandi';
 
-/// Shows [child], or a blocking update screen when this build is below the
-/// server's minimum. While the policy loads, or if it can't be read, the
-/// app runs normally (fail open).
-class AppVersionGate extends ConsumerWidget {
-  const AppVersionGate({super.key, required this.child, this.buildNumber = appBuildNumber, this.platform});
+/// Shows [child], or a blocking update screen when this build must be
+/// updated: it is below the server's minimum, or (2026-12-07) Google Play
+/// has a newer version. Play is asked when the app opens and every time it
+/// comes back to the front; the first time it finds an update it opens
+/// Play's own update screen, which installs and restarts the app — the
+/// person stays signed in. Cancelling it leaves this blocking screen.
+///
+/// While the policy loads, or if it can't be read, and whenever Play can't
+/// tell, the app runs normally (fail open).
+class AppVersionGate extends ConsumerStatefulWidget {
+  const AppVersionGate({super.key, required this.child, this.buildNumber = appBuildNumber, this.platform, this.playUpdates});
 
   final Widget child;
   final int buildNumber;
@@ -67,20 +74,84 @@ class AppVersionGate extends ConsumerWidget {
   /// For tests; defaults to the running platform.
   final String? platform;
 
+  /// For tests; defaults to Google Play on Android release builds.
+  final PlayUpdateChecker? playUpdates;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppVersionGate> createState() => _AppVersionGateState();
+}
+
+class _AppVersionGateState extends ConsumerState<AppVersionGate> with WidgetsBindingObserver {
+  late final PlayUpdateChecker _play = widget.playUpdates ?? defaultPlayUpdateChecker();
+  bool _playUpdateAvailable = false;
+  bool _openedPlayUpdate = false;
+  bool _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _checkPlay();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkPlay();
+  }
+
+  Future<void> _checkPlay() async {
+    if (_checking) return;
+    _checking = true;
+    try {
+      final available = await _play.updateAvailable();
+      if (!mounted) return;
+      if (available != _playUpdateAvailable) setState(() => _playUpdateAvailable = available);
+      // Opened by itself once; after a cancel the button opens it again.
+      if (available && !_openedPlayUpdate) {
+        _openedPlayUpdate = true;
+        await _play.startUpdate();
+      }
+    } finally {
+      _checking = false;
+    }
+  }
+
+  Future<void> _update(String? storeUrl) async {
+    if (await _play.startUpdate()) return;
+    if (storeUrl != null) await launchUrl(Uri.parse(storeUrl), mode: LaunchMode.externalApplication);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final policy = ref.watch(appVersionPolicyProvider).valueOrNull;
-    final p = platform ?? currentPlatformKey();
-    if (policy == null || !policy.blocks(p, buildNumber)) return child;
-    return UpdateRequiredScreen(storeUrl: policy.storeUrl[p] ?? (p == 'android' ? playStoreUrl : null), message: policy.message);
+    final p = widget.platform ?? currentPlatformKey();
+    final belowMinimum = policy != null && policy.blocks(p, widget.buildNumber);
+    if (!belowMinimum && !_playUpdateAvailable) return widget.child;
+    final storeUrl = policy?.storeUrl[p] ?? (p == 'android' ? playStoreUrl : null);
+    return UpdateRequiredScreen(
+      storeUrl: storeUrl,
+      message: belowMinimum
+          ? policy.message
+          : 'A new version of QuickMandi is available. Please update to keep using the app. You will stay signed in.',
+      onUpdate: () => _update(storeUrl),
+    );
   }
 }
 
 class UpdateRequiredScreen extends StatelessWidget {
-  const UpdateRequiredScreen({super.key, this.storeUrl, this.message});
+  const UpdateRequiredScreen({super.key, this.storeUrl, this.message, this.onUpdate});
 
   final String? storeUrl;
   final String? message;
+
+  /// What "Update now" does; defaults to opening [storeUrl].
+  final VoidCallback? onUpdate;
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -103,10 +174,10 @@ class UpdateRequiredScreen extends StatelessWidget {
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 20),
-                    if (storeUrl != null)
+                    if (storeUrl != null || onUpdate != null)
                       FilledButton(
                         key: const Key('updateNow'),
-                        onPressed: () => launchUrl(Uri.parse(storeUrl!), mode: LaunchMode.externalApplication),
+                        onPressed: onUpdate ?? () => launchUrl(Uri.parse(storeUrl!), mode: LaunchMode.externalApplication),
                         child: const Text('Update now'),
                       ),
                   ],

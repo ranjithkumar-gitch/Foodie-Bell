@@ -208,6 +208,16 @@ Future<void> logIn(WidgetTester tester, String digits, String who) async {
   await tester.enterText(find.byType(EditableText).first, digits);
   await tester.pump();
   await tapWhenReady(tester, find.text('Send OTP'));
+  // The emulator's link to the local Auth emulator sometimes drops a send
+  // ("Software caused connection abort", 2026-12-07): press Send OTP again once.
+  final sent = DateTime.now().add(const Duration(seconds: 20));
+  while (find.byType(PinCodeTextField).evaluate().isEmpty && find.text('Verification failed. Please try again.').evaluate().isEmpty && DateTime.now().isBefore(sent)) {
+    await tester.pump(const Duration(milliseconds: 250));
+  }
+  if (find.text('Verification failed. Please try again.').evaluate().isNotEmpty) {
+    debugPrint('E2E NOTE: $who: sending the code failed once; trying again');
+    await tapWhenReady(tester, find.text('Send OTP'));
+  }
   await pumpUntil(tester, find.byType(PinCodeTextField), what: 'the OTP screen');
   await tester.pump(const Duration(seconds: 1));
   final code = await latestOtp('+91$digits');
