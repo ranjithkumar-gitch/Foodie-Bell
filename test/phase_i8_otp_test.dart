@@ -28,6 +28,7 @@ class _FakeBackend implements PhoneAuthBackend {
   var signIns = 0;
   var signOuts = 0;
   String? phone;
+  Duration? lastTimeout;
   Object? signInError;
   Duration signInDelay = Duration.zero;
 
@@ -53,6 +54,7 @@ class _FakeBackend implements PhoneAuthBackend {
     required void Function(String verificationId, int? resendToken) codeSent,
     required void Function(String verificationId) codeAutoRetrievalTimeout,
   }) async {
+    lastTimeout = timeout;
     calls.add(_Call(phoneNumber, forceResendingToken, verificationCompleted, verificationFailed, codeSent));
   }
 
@@ -280,6 +282,45 @@ void main() {
     expect(all, isNot(contains('vid-secret')));
     expect(all, contains('code_sent'));
     expect(all, contains('verify_failed invalid-verification-code'));
+  });
+
+  test('SMS auto-retrieval is off: Android is given a zero retrieval window', () async {
+    final f = sendPhoneCode(_phone);
+    await Future<void>.delayed(Duration.zero);
+    expect(_backend.lastTimeout, Duration.zero);
+    _backend.calls.single.codeSent('vid', 7);
+    expect(await f, isA<SmsCodeSent>());
+  });
+
+  testWidgets('the code is checked only when Verify is tapped, never on the sixth digit', (tester) async {
+    final submitted = <String>[];
+    var busy = false;
+    late StateSetter rebuild;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: StatefulBuilder(builder: (context, setState) {
+          rebuild = setState;
+          return OtpInputField(onCompleted: submitted.add, busy: busy);
+        }),
+      ),
+    ));
+    final verify = find.byKey(const Key('otpVerifyButton'));
+    bool enabled() => tester.widget<FilledButton>(verify).onPressed != null;
+    expect(enabled(), isFalse);
+    await tester.enterText(find.byType(EditableText).first, '12345');
+    await tester.pump();
+    expect(enabled(), isFalse, reason: 'five digits');
+    await tester.enterText(find.byType(EditableText).first, '123456');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(submitted, isEmpty, reason: 'nothing is checked until Verify is tapped');
+    expect(enabled(), isTrue);
+    await tester.tap(verify);
+    await tester.pump();
+    expect(submitted, ['123456']);
+    rebuild(() => busy = true);
+    await tester.pump();
+    expect(enabled(), isFalse, reason: 'disabled while a code is being checked');
   });
 
   testWidgets('the resend link has a 30 s countdown and fires once per tap', (tester) async {

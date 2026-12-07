@@ -53,6 +53,10 @@ var _attemptCounter = 0;
 /// seconds, and Android's Play Integrity / reCAPTCHA fallback can take ~30.
 const otpSendTimeout = Duration(seconds: 45);
 
+/// Android's SMS auto-retrieval window, passed to `verifyPhoneNumber`. Zero
+/// disables auto-retrieval: the code is always typed by hand.
+const smsAutoRetrievalTimeout = Duration.zero;
+
 /// How long checking a typed code may take before `quicky-verify-timeout`.
 const otpVerifyTimeout = Duration(seconds: 30);
 
@@ -211,9 +215,13 @@ Future<PhoneCodeResult> sendPhoneCode(String phoneNumber, {int? resendToken, Dur
         .verifyPhoneNumber(
           phoneNumber: phoneNumber,
           forceResendingToken: resendToken,
-          // Android's SMS auto-retrieval window; the person can always type the
-          // code by hand meanwhile and after.
-          timeout: const Duration(seconds: 60),
+          // Zero turns Android's SMS auto-retrieval off (2026-12-07, owner
+          // decision): the person always types the code and taps Verify.
+          // With it on, the Play build read the SMS and signed in with the
+          // code in the background, so the same code typed a moment later
+          // was refused as incorrect. Firebase's instant verification (no
+          // SMS sent at all) can still happen and is handled below.
+          timeout: smsAutoRetrievalTimeout,
           verificationCompleted: (credential) async {
             if (!attempt.isActive) {
               _log('late_auto_verification_ignored', attempt: attempt.id, elapsedMs: elapsed());

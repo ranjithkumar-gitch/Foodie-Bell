@@ -5,9 +5,11 @@ import 'package:pin_code_fields/pin_code_fields.dart';
 
 import '../../core/theme/app_colors.dart';
 
-/// 6-digit OTP entry + 30s resend timer (spec's "OTP Verification" screen).
-/// Purely a text-entry widget — it reports what was typed via [onCompleted]
-/// and lets the caller verify it (against Firebase Auth's real SMS code).
+/// 6-digit OTP entry, a Verify button and a 30s resend timer (spec's "OTP
+/// Verification" screen). Purely a text-entry widget — it reports what was
+/// typed via [onCompleted] when Verify is tapped (2026-12-07: never on its
+/// own as the sixth digit lands) and lets the caller verify it (against
+/// Firebase Auth's real SMS code).
 /// [onResend] fires when the user taps "Resend code", in addition to this
 /// widget restarting its own countdown — the caller is responsible for
 /// actually re-triggering delivery of a new code.
@@ -17,9 +19,14 @@ class OtpInputField extends StatefulWidget {
     required this.onCompleted,
     this.onResend,
     this.length = 6,
+    this.busy = false,
   });
 
+  /// Called with the typed code when Verify is tapped.
   final ValueChanged<String> onCompleted;
+
+  /// The caller is checking a code: Verify is disabled meanwhile.
+  final bool busy;
   final VoidCallback? onResend;
   final int length;
 
@@ -30,6 +37,7 @@ class OtpInputField extends StatefulWidget {
 class _OtpInputFieldState extends State<OtpInputField> {
   final _controller = TextEditingController();
   Timer? _timer;
+  String _code = '';
   int _secondsLeft = 30;
 
   @override
@@ -96,18 +104,9 @@ class _OtpInputFieldState extends State<OtpInputField> {
           enablePinAutofill: false,
           keyboardType: TextInputType.number,
           animationType: AnimationType.fade,
-          onChanged: (_) {},
-          // Deferred a frame: `onCompleted` fires synchronously from inside
-          // `pin_code_fields`' own controller-listener callback, and our
-          // caller's completion handler navigates away (login succeeds)
-          // almost immediately — disposing this field's `_controller` while
-          // the package is still mid-notification on it throws "A
-          // TextEditingController was used after being disposed." Running
-          // the callback after the current frame lets that notification
-          // finish first.
-          onCompleted: (value) => WidgetsBinding.instance.addPostFrameCallback(
-            (_) => widget.onCompleted(value),
-          ),
+          onChanged: (value) => setState(() => _code = value),
+          // No automatic check when the sixth digit lands (2026-12-07): the
+          // person taps Verify below.
           pinTheme: PinTheme(
             shape: PinCodeFieldShape.box,
             borderRadius: BorderRadius.circular(8),
@@ -131,7 +130,18 @@ class _OtpInputFieldState extends State<OtpInputField> {
             inactiveFillColor: Colors.transparent,
           ),
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton(
+            key: const Key('otpVerifyButton'),
+            onPressed: _code.length == widget.length && !widget.busy
+                ? () => widget.onCompleted(_code)
+                : null,
+            child: const Text('Verify'),
+          ),
+        ),
+        const SizedBox(height: 8),
         _secondsLeft > 0
             ? Text(
                 'Resend code in 00:${_secondsLeft.toString().padLeft(2, '0')}',

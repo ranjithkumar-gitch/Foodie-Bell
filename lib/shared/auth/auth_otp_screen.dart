@@ -42,10 +42,10 @@ class OtpScreenArgs {
 /// goes on to the Terms gate (see [AuthTermsScreen]'s doc comment for why
 /// terms come after OTP) unless the number already has an account.
 ///
-/// Android may verify the number on its own (SMS auto-retrieval) while this
-/// screen is up — that sign-in happens in `sendPhoneCode`
-/// (`phone_auth.dart`), and this screen picks it up from
-/// `authStateChanges()` the same as a typed code.
+/// The person types the code and taps Verify (SMS auto-retrieval is off
+/// since 2026-12-07). Firebase may still verify the number instantly on its
+/// own — that sign-in happens in `sendPhoneCode` (`phone_auth.dart`), and
+/// this screen picks it up from `authStateChanges()` the same as a typed code.
 ///
 /// Bespoke layout, not [AuthHeroScaffold] — mirrors `auth_login_screen.dart`/
 /// `auth_register_screen.dart`'s visual language exactly: `login_bg1.webp` +
@@ -115,6 +115,13 @@ class _AuthOtpScreenState extends ConsumerState<AuthOtpScreen> {
       await signInWithPhoneCode(_verificationId, code);
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
+      // Already signed in with this number (e.g. Firebase verified it
+      // instantly meanwhile): the code was used up, not wrong — carry on.
+      if (FirebaseAuth.instance.currentUser?.phoneNumber == widget.args.phoneNumber) {
+        setState(() => _verifying = false);
+        await _finish();
+        return;
+      }
       setState(() {
         _verifying = false;
         _error = phoneAuthErrorMessage(e);
@@ -416,6 +423,7 @@ class _AuthOtpScreenState extends ConsumerState<AuthOtpScreen> {
                                               child: OtpInputField(
                                                 onCompleted: _onCompleted,
                                                 onResend: _onResend,
+                                                busy: _verifying,
                                               ),
                                             ),
                                             if (_verifying) ...[

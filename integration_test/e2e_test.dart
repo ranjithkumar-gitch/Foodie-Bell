@@ -212,6 +212,9 @@ Future<void> logIn(WidgetTester tester, String digits, String who) async {
   await tester.pump(const Duration(seconds: 1));
   final code = await latestOtp('+91$digits');
   await tester.enterText(find.descendant(of: find.byType(PinCodeTextField), matching: find.byType(EditableText)).first, code);
+  await tester.pump();
+  // The code is checked only when Verify is tapped (2026-12-07).
+  await tapWhenReady(tester, find.byKey(const Key('otpVerifyButton')));
   final done = DateTime.now().add(const Duration(seconds: 45));
   while (find.byType(PinCodeTextField).evaluate().isNotEmpty) {
     if (DateTime.now().isAfter(done)) throw TestFailure('$who: still on the OTP screen 45 s after entering the code');

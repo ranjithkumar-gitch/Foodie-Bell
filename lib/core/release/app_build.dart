@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 /// `version:` (test/app_version_gate_test.dart checks). Compared with the
 /// server's minimum supported build (`app_config/app_version`) so builds
 /// the backend no longer supports can be stopped with an update screen.
-const appBuildNumber = 7;
+const appBuildNumber = 8;
 
 /// The platform name the backend's version policy uses.
 String get appPlatformName => kIsWeb ? 'web' : (defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android');
